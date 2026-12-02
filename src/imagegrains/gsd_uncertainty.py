@@ -10,7 +10,6 @@ from natsort import natsorted
 from tqdm import tqdm
 from multiprocessing import Pool, cpu_count
 from functools import partial
-
 """
 -----------------------------------
 Grain Size Distribution: Binomial & normal approx. for percentile uncertainty
@@ -21,7 +20,9 @@ https://github.com/UP-RS-ESP/PebbleCounts-Application
 https://doi.org/10.5194/esurf-7-789-2019
 https://stats.stackexchange.com/questions/99829/how-to-obtain-a-confidence-interval-for-a-percentile/284970#284970
 
-"""    
+"""
+
+
 def p_c_fripp(n, p, z):
     """
     Calculates confidence interval under normal approximation of Fripp and Diplas (1993)
@@ -42,9 +43,10 @@ def p_c_fripp(n, p, z):
 
     s = 10 * (np.sqrt((n * p * (1 - p)) / n))
     #z = 1.96
-    p_uu = (p*100) + (s * z)
-    p_ll = (p*100) - (s * z)
-    return(p_ll/100,p_uu/100)
+    p_uu = (p * 100) + (s * z)
+    p_ll = (p * 100) - (s * z)
+    return (p_ll / 100, p_uu / 100)
+
 
 def pbinom_diff(a, b, n, p):
     """
@@ -63,7 +65,8 @@ def pbinom_diff(a, b, n, p):
 
     """
 
-    return(stats.binom.cdf(b-1, n, p) - stats.binom.cdf(a-1, n, p))
+    return (stats.binom.cdf(b - 1, n, p) - stats.binom.cdf(a - 1, n, p))
+
 
 def QuantBD(n, p, alpha):
     """
@@ -84,16 +87,16 @@ def QuantBD(n, p, alpha):
     """
 
     # get the upper and lower confidence bound range
-    u = stats.binom.ppf(1 - alpha/2, n, p) + np.array([-2, -1, 0, 1, 2]) + 1
-    l = stats.binom.ppf(alpha/2, n, p) + np.array([-2, -1, 0, 1, 2])
+    u = stats.binom.ppf(1 - alpha / 2, n, p) + np.array([-2, -1, 0, 1, 2]) + 1
+    l = stats.binom.ppf(alpha / 2, n, p) + np.array([-2, -1, 0, 1, 2])
     u[u > n] = np.inf
     l[l < 0] = -np.inf
 
     # get the binomial difference (cf. Eaton 2019 - Equation (2))
-    p_c = np.zeros((len(u),len(l)))
+    p_c = np.zeros((len(u), len(l)))
     for i in range(len(u)):
         for j in range(len(l)):
-            p_c[i,j] = pbinom_diff(l[i], u[j], n, p)
+            p_c[i, j] = pbinom_diff(l[i], u[j], n, p)
 
     # handle the edges
     if np.max(p_c) < (1 - alpha):
@@ -107,14 +110,14 @@ def QuantBD(n, p, alpha):
     u = u[i[0]]
 
     # symmetric bounds via interpolation (cf. Eaton 2019 - Section 2.1.3)
-    k = np.arange(1, n+1, 1)
+    k = np.arange(1, n + 1, 1)
     pcum = stats.binom.cdf(k, n, p)
     interp_func = interp.interp1d(pcum, k)
-    lu_approx = interp_func([alpha/2, 1 - alpha/2])
+    lu_approx = interp_func([alpha / 2, 1 - alpha / 2])
 
     # take the number of measurements and translate
     # to lower and upper percentiles
-    p_l, p_u = lu_approx[0]/n, lu_approx[1]/n
+    p_l, p_u = lu_approx[0] / n, lu_approx[1] / n
 
     return p_l, p_u
 
@@ -125,7 +128,9 @@ Grain Size Distributions: Bootstrapping/Monte Carlo modeling for percentile unce
 -----------------------------------
 following Mair et al. (2022) - https://doi.org/10.5194/esurf-10-953-2022; please cite if used
 """
-def bootstrapping(gsd,num_it=1000,CI_bounds=[2.5,97.5]):
+
+
+def bootstrapping(gsd, num_it=1000, CI_bounds=[2.5, 97.5]):
     """
     Bootstrapping for percentile uncertainty
     
@@ -145,13 +150,14 @@ def bootstrapping(gsd,num_it=1000,CI_bounds=[2.5,97.5]):
     rand = np.random.choice(gsd, (len(gsd), num_it))
 
     if len(rand) >= 1:
-        med_list, upper_CI, lower_CI = [],[],[]
+        med_list, upper_CI, lower_CI = [], [], []
         for p in range(100):
             perc_dist = np.percentile(rand, p, axis=0)
             perc_dist.sort()
             lower, upper = np.percentile(perc_dist, CI_bounds)
             med = np.percentile(perc_dist, 50)
-            med_list.append(med), upper_CI.append(upper), lower_CI.append(lower)
+            med_list.append(med), upper_CI.append(upper), lower_CI.append(
+                lower)
     else:
         med_list = np.zeros(100)
         upper_CI = np.zeros(100)
@@ -159,7 +165,14 @@ def bootstrapping(gsd,num_it=1000,CI_bounds=[2.5,97.5]):
 
     return med_list, upper_CI, lower_CI
 
-def MC_with_length_scale(gsd,scale_err,length_err,method='truncnorm',num_it=1000,cutoff=0,mute=False):
+
+def MC_with_length_scale(gsd,
+                         scale_err,
+                         length_err,
+                         method='truncnorm',
+                         num_it=1000,
+                         cutoff=0,
+                         mute=False):
     """
     Monte Carlo simulation for percentile uncertainty with length and scale error
     
@@ -182,32 +195,48 @@ def MC_with_length_scale(gsd,scale_err,length_err,method='truncnorm',num_it=1000
     res_list = []
 
     if mute == False:
-        print('Simulating %s distributions'% str(num_it),'with %s grains each...' %round(len(gsd)))
+        print('Simulating %s distributions' % str(num_it),
+              'with %s grains each...' % round(len(gsd)))
 
-    with Pool(processes=cpu_count()-1) as pool:
-        res_list=pool.map_async(partial(MC_loop, gsd=gsd,length_err=length_err,scale_err=scale_err,method=method,cutoff=cutoff), range(num_it)).get(num_it)
+    with Pool(processes=cpu_count() - 1) as pool:
+        res_list = pool.map_async(
+            partial(MC_loop,
+                    gsd=gsd,
+                    length_err=length_err,
+                    scale_err=scale_err,
+                    method=method,
+                    cutoff=cutoff), range(num_it)).get(num_it)
     return res_list
 
-def MC_loop(arg,gsd=None,length_err=0,scale_err=.1,method ='truncnorm',cutoff=0):
+
+def MC_loop(arg,
+            gsd=None,
+            length_err=0,
+            scale_err=.1,
+            method='truncnorm',
+            cutoff=0):
     """
     Monte Carlo loop for percentile uncertainty with length and scale error
     """
 
-    rand_p = np.random.choice(gsd,len(gsd))
+    rand_p = np.random.choice(gsd, len(gsd))
     #shape,lo_c,s_cale = stats.lognorm.fit(rand_p)
     rand_p_new = ([])
     for g in rand_p:
-                if length_err==0:
-                    rand_gi = g
-                else:
-                    rand_scale_err = stats.norm.rvs(loc = 1.0, scale = scale_err)
-                    if method == 'truncnorm':
-                        """random length error with stats.truncnorm"""
-                        # truncnorm parameters with cut-off at 'cutoff' and inf 
-                        a_g, b_g = (cutoff - g) / length_err, (np.inf - g) / length_err 
-                        # uncertainty funtion
-                        rand_gi = stats.truncnorm.rvs(a_g, b_g, loc = g, scale = length_err)
-                        rand_g = rand_gi * rand_scale_err
+        if length_err == 0:
+            rand_gi = g
+        else:
+            rand_scale_err = stats.norm.rvs(loc=1.0, scale=scale_err)
+            if method == 'truncnorm':
+                """random length error with stats.truncnorm"""
+                # truncnorm parameters with cut-off at 'cutoff' and inf
+                a_g, b_g = (cutoff - g) / length_err, (np.inf - g) / length_err
+                # uncertainty funtion
+                rand_gi = stats.truncnorm.rvs(a_g,
+                                              b_g,
+                                              loc=g,
+                                              scale=length_err)
+                rand_g = rand_gi * rand_scale_err
     #                if method == 'lognorm':
     #                    """random length error with stats.lognorm"""
     #                    # draw b-axis from fitted lognorm
@@ -215,12 +244,18 @@ def MC_loop(arg,gsd=None,length_err=0,scale_err=.1,method ='truncnorm',cutoff=0)
     #                    # uncertainty funtion
     #                    rand_length_err = stats.norm.rvs(loc = 0, scale = length_err)
     #                   rand_g = (rand_gi + rand_length_err) * rand_scale_err
-                rand_p_new = np.append(rand_p_new,rand_g)
+        rand_p_new = np.append(rand_p_new, rand_g)
 
     return rand_p_new
 
 
-def MC_with_sfm_err_SI(gsd,sfm_error,method='truncnorm',avg_res=1,num_it=1000,cutoff=0,mute=False):
+def MC_with_sfm_err_SI(gsd,
+                       sfm_error,
+                       method='truncnorm',
+                       avg_res=1,
+                       num_it=1000,
+                       cutoff=0,
+                       mute=False):
     """
     Monte Carlo simulation for percentile uncertainty with SfM error
 
@@ -240,54 +275,76 @@ def MC_with_sfm_err_SI(gsd,sfm_error,method='truncnorm',avg_res=1,num_it=1000,cu
 
     """
     alt = sfm_error['alt_mean (m)']
-    alt_std = sfm_error['alt_std (m)'] 
-    point_prec_z = sfm_error['z_err (m)'] 
+    alt_std = sfm_error['alt_std (m)']
+    point_prec_z = sfm_error['z_err (m)']
     point_prec_std = sfm_error['z_err_std (m)']
     dom_amp = sfm_error['dom_amp (m)']
     gsd = np.delete(gsd, np.where(gsd <= cutoff))
     res_list = []
     if mute == False:
-        print('Simulating %s distributions'% str(num_it),'with %s grains each...' %round(len(gsd)))
-    with Pool(processes=cpu_count()-1) as pool:
-        res_list=pool.map_async(partial(MC_SfM_SI_loop,gsd=gsd,avg_res=avg_res,alt=alt,alt_std=alt_std,
-        method =method,point_prec_z=point_prec_z,point_prec_std=point_prec_std,dom_amp=dom_amp,cutoff=cutoff), range(num_it)).get(num_it)
+        print('Simulating %s distributions' % str(num_it),
+              'with %s grains each...' % round(len(gsd)))
+    with Pool(processes=cpu_count() - 1) as pool:
+        res_list = pool.map_async(
+            partial(MC_SfM_SI_loop,
+                    gsd=gsd,
+                    avg_res=avg_res,
+                    alt=alt,
+                    alt_std=alt_std,
+                    method=method,
+                    point_prec_z=point_prec_z,
+                    point_prec_std=point_prec_std,
+                    dom_amp=dom_amp,
+                    cutoff=cutoff), range(num_it)).get(num_it)
     return res_list
 
-def MC_SfM_SI_loop(arg,gsd=None,avg_res=1,alt=5,alt_std=1,method ='truncnorm',point_prec_z=1,
-    point_prec_std=0.5,dom_amp=0.4,cutoff=0):
+
+def MC_SfM_SI_loop(arg,
+                   gsd=None,
+                   avg_res=1,
+                   alt=5,
+                   alt_std=1,
+                   method='truncnorm',
+                   point_prec_z=1,
+                   point_prec_std=0.5,
+                   dom_amp=0.4,
+                   cutoff=0):
     """
     Monte Carlo loop for percentile uncertainty with SfM error
     """
-    rand_p = np.random.choice(gsd,len(gsd))
+    rand_p = np.random.choice(gsd, len(gsd))
     #shape,lo_c,s_cale = stats.lognorm.fit(rand_p)
     rand_p_new = ([])
-    rand_p = np.random.choice(gsd,len(gsd))                                      
+    rand_p = np.random.choice(gsd, len(gsd))
 
-        # fit lognorm distribution to randomized profile                               
-        #shape,lo_c,s_cale = stats.lognorm.fit(rand_p)
+    # fit lognorm distribution to randomized profile
+    #shape,lo_c,s_cale = stats.lognorm.fit(rand_p)
     for g in rand_p:
-            # taking the diagonal of 2 px as max error; d = std, b-axis_sim = mean
-        length_std = np.sqrt(2)*avg_res
+        # taking the diagonal of 2 px as max error; d = std, b-axis_sim = mean
+        length_std = np.sqrt(2) * avg_res
 
-        if length_std ==0:
+        if length_std == 0:
             rand_gi = g
         else:
-            #scale_err from SFM uncertainty 
+            #scale_err from SFM uncertainty
             # altitude prec. estimation for image
-            e1 = stats.norm.rvs(loc=0,scale=alt_std)
-                # survey-wide point precision from sparse cloud, see also James et al. 2020: https://doi.org/10.1002/esp.4878
-            e2 = stats.norm.rvs(loc=0,scale=(point_prec_z + point_prec_std)) 
-                # survey-wide systematic 'doming' error amplitude from GCPs see also James et al. 2020: https://doi.org/10.1002/esp.4878
-                # amp/4 = std
-            e3 = stats.uniform.rvs(loc=0,scale=(dom_amp/4))
-                # random scale error
-            rand_scale_err = 1 + (e1 + e2 + e3)/alt
-                
+            e1 = stats.norm.rvs(loc=0, scale=alt_std)
+            # survey-wide point precision from sparse cloud, see also James et al. 2020: https://doi.org/10.1002/esp.4878
+            e2 = stats.norm.rvs(loc=0, scale=(point_prec_z + point_prec_std))
+            # survey-wide systematic 'doming' error amplitude from GCPs see also James et al. 2020: https://doi.org/10.1002/esp.4878
+            # amp/4 = std
+            e3 = stats.uniform.rvs(loc=0, scale=(dom_amp / 4))
+            # random scale error
+            rand_scale_err = 1 + (e1 + e2 + e3) / alt
+
             if method == 'truncnorm':
-                # truncnorm parameters with cut-off at 'cutoff' and inf 
-                a_g, b_g = (cutoff - g) / length_std , (np.inf - g) / length_std 
+                # truncnorm parameters with cut-off at 'cutoff' and inf
+                a_g, b_g = (cutoff - g) / length_std, (np.inf - g) / length_std
                 # uncertainty funtion
-                rand_gi = stats.truncnorm.rvs(a_g, b_g, loc = g, scale = length_std)
+                rand_gi = stats.truncnorm.rvs(a_g,
+                                              b_g,
+                                              loc=g,
+                                              scale=length_std)
 
                 # scaling randomizd b-axis_sim with scale_err
                 rand_g = rand_gi * rand_scale_err
@@ -301,10 +358,17 @@ def MC_SfM_SI_loop(arg,gsd=None,avg_res=1,alt=5,alt_std=1,method ='truncnorm',po
                 #rand_length_err = stats.norm.rvs(loc = 0, scale = length_std)
                 #rand_g = (rand_gi + rand_length_err) * rand_scale_err
 
-            rand_p_new = np.append(rand_p_new,rand_g)
+            rand_p_new = np.append(rand_p_new, rand_g)
     return rand_p_new
 
-def MC_with_sfm_err_OM(gsd,sfm_error,method='truncnorm',avg_res=1,num_it=1000,cutoff=0,mute=False):
+
+def MC_with_sfm_err_OM(gsd,
+                       sfm_error,
+                       method='truncnorm',
+                       avg_res=1,
+                       num_it=1000,
+                       cutoff=0,
+                       mute=False):
     """
     Monte Carlo simulation for percentile uncertainty with SfM error
     
@@ -327,85 +391,113 @@ def MC_with_sfm_err_OM(gsd,sfm_error,method='truncnorm',avg_res=1,num_it=1000,cu
         print('No SfM error dictionary provided.')
     try:
         alt = sfm_error['alt_mean (m)']
-        alt_std = sfm_error['alt_std (m)'] 
+        alt_std = sfm_error['alt_std (m)']
         point_prec_z = sfm_error['z_err (m)']
         point_prec_std = sfm_error['z_err_std (m)']
         dom_amp = sfm_error['dom_amp (m)']
         om_res = sfm_error['om_res (mm/px)']
         px_err = sfm_error['pix_err (px)']
-        px_rms = sfm_error['pix_rms (px)'] 
+        px_rms = sfm_error['pix_rms (px)']
         gsd = np.delete(gsd, np.where(gsd <= cutoff))
     except:
         print('SfM error dictionary not complete.')
     res_list = []
     if mute == False:
-        print('Simulating %s distributions'% str(num_it),'with %s grains each...' %round(len(gsd)))
-    with Pool(processes=cpu_count()-1) as pool:
-        res_list=pool.map_async(partial(MC_SfM_OM_loop,gsd=gsd,avg_res=avg_res,alt=alt,alt_std=alt_std,
-        method =method,point_prec_z=point_prec_z,point_prec_std=point_prec_std,dom_amp=dom_amp,
-        cutoff=cutoff,om_res=om_res,px_err=px_err,px_rms=px_rms), range(num_it)).get(num_it)
+        print('Simulating %s distributions' % str(num_it),
+              'with %s grains each...' % round(len(gsd)))
+    with Pool(processes=cpu_count() - 1) as pool:
+        res_list = pool.map_async(
+            partial(MC_SfM_OM_loop,
+                    gsd=gsd,
+                    avg_res=avg_res,
+                    alt=alt,
+                    alt_std=alt_std,
+                    method=method,
+                    point_prec_z=point_prec_z,
+                    point_prec_std=point_prec_std,
+                    dom_amp=dom_amp,
+                    cutoff=cutoff,
+                    om_res=om_res,
+                    px_err=px_err,
+                    px_rms=px_rms), range(num_it)).get(num_it)
     return res_list
 
-def MC_SfM_OM_loop(arg,gsd=None,avg_res=1,alt=5,alt_std=1,method ='truncnorm',
-    point_prec_z=1,point_prec_std=0.5,dom_amp=0.4,cutoff=0,om_res=1,px_err=1,px_rms=.5):
+
+def MC_SfM_OM_loop(arg,
+                   gsd=None,
+                   avg_res=1,
+                   alt=5,
+                   alt_std=1,
+                   method='truncnorm',
+                   point_prec_z=1,
+                   point_prec_std=0.5,
+                   dom_amp=0.4,
+                   cutoff=0,
+                   om_res=1,
+                   px_err=1,
+                   px_rms=.5):
     """
     Monte Carlo loop for percentile uncertainty with SfM error
     """
-    rand_p = np.random.choice(gsd,len(gsd))                                           
+    rand_p = np.random.choice(gsd, len(gsd))
     rand_p_new = ([])
-    ## fit lognorm distribution to randomized profile                               
+    ## fit lognorm distribution to randomized profile
     #shape,loc,s_cale = stats.lognorm.fit(rand_p)
     for g in rand_p:
         # taking the diagonal of 2 px as max error; d = std, b-axis_sim = mean
-        length_std = 2*np.sqrt(2)*om_res
-        if length_std ==0:
+        length_std = 2 * np.sqrt(2) * om_res
+        if length_std == 0:
             rand_gi = g
         else:
-            #scale_err from SFM uncertainty 
+            #scale_err from SFM uncertainty
             # altitude prec. estimation for image
-            e1 = stats.norm.rvs(loc=0,scale=alt_std)
+            e1 = stats.norm.rvs(loc=0, scale=alt_std)
             # survey-wide point precision from sparse cloud, see also James et al. 2020
             if point_prec_z > alt:
-                e2 = stats.norm.rvs(loc=0,scale=(point_prec_z))
+                e2 = stats.norm.rvs(loc=0, scale=(point_prec_z))
             else:
-                e2 = stats.norm.rvs(loc=0,scale=point_prec_z + point_prec_std) 
+                e2 = stats.norm.rvs(loc=0, scale=point_prec_z + point_prec_std)
                 # survey-wide systematic 'doming' error amplitude from GCPs see also James et al. 2020
             # amp/4 = std
-            e3 = stats.uniform.rvs(loc=0,scale=(np.absolute(dom_amp/4)))
+            e3 = stats.uniform.rvs(loc=0, scale=(np.absolute(dom_amp / 4)))
             # random scale error
-            rand_scale_err = 1 + (e1 + e2 + e3)/alt   
+            rand_scale_err = 1 + (e1 + e2 + e3) / alt
             if method == 'truncnorm':
                 # get shape err from pix uncertainty
-                a, b = (0 - px_err) / px_rms , (np.inf - px_err) / px_rms
-                pix_err = stats.truncnorm.rvs(a, b, loc = px_err, scale = px_rms)
-                shape_err =  avg_res*pix_err
+                a, b = (0 - px_err) / px_rms, (np.inf - px_err) / px_rms
+                pix_err = stats.truncnorm.rvs(a, b, loc=px_err, scale=px_rms)
+                shape_err = avg_res * pix_err
                 # account for model shape uncertainty with truncnorm
-                a_g, b_g = (0 - g) / shape_err , (np.inf - g) / shape_err
-                g1 = stats.truncnorm.rvs(a_g, b_g, loc = g, scale = shape_err)
+                a_g, b_g = (0 - g) / shape_err, (np.inf - g) / shape_err
+                g1 = stats.truncnorm.rvs(a_g, b_g, loc=g, scale=shape_err)
                 # scaling with scale_err
                 g = g1 * rand_scale_err
-                # truncnorm parameters with cut-off at 'cutoff' and inf 
-                a_g, b_g = (cutoff - g) / length_std , (np.inf - g) / length_std 
+                # truncnorm parameters with cut-off at 'cutoff' and inf
+                a_g, b_g = (cutoff - g) / length_std, (np.inf - g) / length_std
                 # uncertainty funtion for supersampling
-                rand_gi = stats.truncnorm.rvs(a_g, b_g, loc = g, scale = length_std)
+                rand_gi = stats.truncnorm.rvs(a_g,
+                                              b_g,
+                                              loc=g,
+                                              scale=length_std)
                 # missfit error from ellipsoid fit to mask; acceptance criterion >30% misfit;
                 # 30% taken as 2 sigma of Gaussian --> scale = 0.3/2
-                rand_g = rand_gi #* stats.norm.rvs(loc=1,scale=0.3)
+                rand_g = rand_gi  #* stats.norm.rvs(loc=1,scale=0.3)
             if method == 'lognorm':
-                    print('not implemented yet')
-                    #"""random length error with stats.lognorm"""
-                    ## fit lognorm to input
-                    #rand_gi = stats.lognorm.rvs(s=shape,loc=loc,scale=s_cale)
-                    ## uncertainty funtion
-                    #rand_length_err = stats.norm.rvs(loc = 0, scale = length_std)
-                    ## missfit error from ellipsoid fit to mask; acceptance criterion >30% misfit;
-                    #rand_gi = stats.norm.rvs(loc=rand_gi,scale=0.3)
-                    #rand_g = (rand_gi + rand_length_err) * rand_scale_err
-            rand_p_new = np.append(rand_p_new,rand_g)
+                print('not implemented yet')
+                #"""random length error with stats.lognorm"""
+                ## fit lognorm to input
+                #rand_gi = stats.lognorm.rvs(s=shape,loc=loc,scale=s_cale)
+                ## uncertainty funtion
+                #rand_length_err = stats.norm.rvs(loc = 0, scale = length_std)
+                ## missfit error from ellipsoid fit to mask; acceptance criterion >30% misfit;
+                #rand_gi = stats.norm.rvs(loc=rand_gi,scale=0.3)
+                #rand_g = (rand_gi + rand_length_err) * rand_scale_err
+            rand_p_new = np.append(rand_p_new, rand_g)
 
     return rand_p_new
 
-def get_MC_percentiles(res_list,CI_bounds=[2.5,97.5],mute=True):
+
+def get_MC_percentiles(res_list, CI_bounds=[2.5, 97.5], mute=True):
     """
     Get percentiles from MC results
     
@@ -424,30 +516,51 @@ def get_MC_percentiles(res_list,CI_bounds=[2.5,97.5],mute=True):
     # get percentiles in 1% steps (shape = [n[100]])
     D_list = []
 
-    for _,res in enumerate(res_list):
-        if len(res) <1:
+    for _, res in enumerate(res_list):
+        if len(res) < 1:
             if mute == False:
                 print('Empty GSD!')
             continue
-        pc = [np.percentile(res,pi) for pi in range(100)]
+        pc = [np.percentile(res, pi) for pi in range(100)]
         D_list.append(pc)
     # map list to transposed array (i.e., each line = one D-value, each column = one GSD; shape = 100 x n)
 
     per_array = np.array(D_list)
     a = per_array.transpose()
     # get estimates for upperCI,lowerCI and median & the percentiles for the input
-    med_list, upper_CI, lower_CI = [],[],[]
+    med_list, upper_CI, lower_CI = [], [], []
 
-    for _,a_i in enumerate(a):
-        lower_CI.append(np.percentile(a_i ,CI_bounds[0]))
-        upper_CI.append(np.percentile(a_i ,CI_bounds[1]))
-        med_list.append(np.percentile(a_i ,50))
+    for _, a_i in enumerate(a):
+        lower_CI.append(np.percentile(a_i, CI_bounds[0]))
+        upper_CI.append(np.percentile(a_i, CI_bounds[1]))
+        med_list.append(np.percentile(a_i, 50))
 
     return med_list, upper_CI, lower_CI
 
 
-def dataset_uncertainty(gsds=None,inp_dir=None,gsd_id=None,grain_str='_grains',sep=',',column_name='',conv_factor=1,method='bootstrapping',scale_err=0.1,length_err=1,sfm_error=None,num_it=1000,CI_bounds=[2.5,97.5],
-MC_method='truncnorm',MC_cutoff=0,avg_res=None,mute=False,save_results=True,tar_dir='',return_results=False,res_dict=None,sfm_type='',id_string=''):
+def dataset_uncertainty(gsds=None,
+                        inp_dir=None,
+                        gsd_id=None,
+                        grain_str='_grains',
+                        sep=',',
+                        column_name='',
+                        conv_factor=1,
+                        method='bootstrapping',
+                        scale_err=0.1,
+                        length_err=1,
+                        sfm_error=None,
+                        num_it=1000,
+                        CI_bounds=[2.5, 97.5],
+                        MC_method='truncnorm',
+                        MC_cutoff=0,
+                        avg_res=None,
+                        mute=False,
+                        save_results=True,
+                        tar_dir='',
+                        return_results=False,
+                        res_dict=None,
+                        sfm_type='',
+                        id_string=''):
     """
     Calculate uncertainty of a dataset of GSDs
 
@@ -487,42 +600,65 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=None,mute=False,save_results=True,tar_
     if not gsds:
         print('No GSD(s) provided!')
         return
-    
+
     if not res_dict:
         res_dict = {}
 
-    for idx in tqdm(range(len(gsds)),desc=f'{column_name} {method}',unit='gsd',colour='BLUE',position=0,leave=True):
+    for idx in tqdm(range(len(gsds)),
+                    desc=f'{column_name} {method}',
+                    unit='gsd',
+                    colour='BLUE',
+                    position=0,
+                    leave=True):
         if scale_err:
-            if type(scale_err)==list: 
-                scale_err_i=scale_err[idx]
+            if type(scale_err) == list:
+                scale_err_i = scale_err[idx]
             else:
-                scale_err_i=scale_err
+                scale_err_i = scale_err
 
         if length_err:
-            if type(length_err)==list: 
-                length_err_i=length_err[idx]
+            if type(length_err) == list:
+                length_err_i = length_err[idx]
             else:
                 length_err_i = length_err
 
         if sfm_error:
-            if len(sfm_error)>1:
+            if len(sfm_error) > 1:
                 sfm_error_i = sfm_error[idx]
             else:
                 sfm_error_i = sfm_error[0]
-        else:   
+        else:
             sfm_error_i = {}
 
         if avg_res:
-            if len(avg_res)>1:
+            if len(avg_res) > 1:
                 avg_res_i = avg_res[idx]
-            else: 
+            else:
                 avg_res_i = avg_res[0]
         else:
             avg_res_i = 1
 
         if inp_dir:
-            med_list, upper_CI, lower_CI, gsd_list, gsd_id = gsd_uncertainty(inp_path=gsds[idx],sep=sep,column_name=column_name,conv_factor=conv_factor,method=method,scale_err=scale_err_i,length_err=length_err_i,
-            sfm_error=sfm_error_i,num_it=num_it,CI_bounds=CI_bounds, MC_method=MC_method,MC_cutoff=MC_cutoff,avg_res=avg_res_i,mute=mute,save_results=save_results,tar_dir=tar_dir,return_results=True,sfm_type=sfm_type,id_string=id_string)
+            med_list, upper_CI, lower_CI, gsd_list, gsd_id = gsd_uncertainty(
+                inp_path=gsds[idx],
+                sep=sep,
+                column_name=column_name,
+                conv_factor=conv_factor,
+                method=method,
+                scale_err=scale_err_i,
+                length_err=length_err_i,
+                sfm_error=sfm_error_i,
+                num_it=num_it,
+                CI_bounds=CI_bounds,
+                MC_method=MC_method,
+                MC_cutoff=MC_cutoff,
+                avg_res=avg_res_i,
+                mute=mute,
+                save_results=save_results,
+                tar_dir=tar_dir,
+                return_results=True,
+                sfm_type=sfm_type,
+                id_string=id_string)
         else:
             if not gsd_id:
                 gsd_id_i = str(idx)
@@ -532,18 +668,59 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=None,mute=False,save_results=True,tar_
             if all(np.unique(gsds[idx])) == 0:
                 if mute == False:
                     print('Empty GSD')
-                if return_results==True:
-                    res_dict[str(gsd_id)]=[[], [], [], []]
+                if return_results == True:
+                    res_dict[str(gsd_id)] = [[], [], [], []]
             else:
-                med_list, upper_CI, lower_CI, gsd_list, _ = gsd_uncertainty(gsd=gsds[idx],gsd_id=gsd_id_i,sep=sep,column_name=column_name,conv_factor=conv_factor,method=method,scale_err=scale_err_i,length_err=length_err_i,
-                sfm_error=sfm_error_i,num_it=num_it,CI_bounds=CI_bounds, MC_method=MC_method,MC_cutoff=MC_cutoff,avg_res=avg_res_i,mute=mute,save_results=save_results,tar_dir=tar_dir,return_results=True,sfm_type=sfm_type,id_string=id_string)
-                if return_results==True:
-                    res_dict[str(gsd_id_i)]=[med_list, upper_CI, lower_CI, gsd_list]
+                med_list, upper_CI, lower_CI, gsd_list, _ = gsd_uncertainty(
+                    gsd=gsds[idx],
+                    gsd_id=gsd_id_i,
+                    sep=sep,
+                    column_name=column_name,
+                    conv_factor=conv_factor,
+                    method=method,
+                    scale_err=scale_err_i,
+                    length_err=length_err_i,
+                    sfm_error=sfm_error_i,
+                    num_it=num_it,
+                    CI_bounds=CI_bounds,
+                    MC_method=MC_method,
+                    MC_cutoff=MC_cutoff,
+                    avg_res=avg_res_i,
+                    mute=mute,
+                    save_results=save_results,
+                    tar_dir=tar_dir,
+                    return_results=True,
+                    sfm_type=sfm_type,
+                    id_string=id_string)
+                if return_results == True:
+                    res_dict[str(gsd_id_i)] = [
+                        med_list, upper_CI, lower_CI, gsd_list
+                    ]
 
     return res_dict
 
-def gsd_uncertainty(gsd=None,gsd_id='',inp_path='',sep=',',column_name='',conv_factor=1,method='bootstrapping',scale_err=0.1,length_err=1,sfm_error=None,num_it=1000,CI_bounds=[2.5,97.5],
-MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,save_results=False,tar_dir='',return_results=True,sfm_type='',id_string=''):
+
+def gsd_uncertainty(gsd=None,
+                    gsd_id='',
+                    inp_path='',
+                    sep=',',
+                    column_name='',
+                    conv_factor=1,
+                    method='bootstrapping',
+                    scale_err=0.1,
+                    length_err=1,
+                    sfm_error=None,
+                    num_it=1000,
+                    CI_bounds=[2.5, 97.5],
+                    MC_method='truncnorm',
+                    MC_cutoff=0,
+                    avg_res=1,
+                    mute=False,
+                    save_results=False,
+                    tar_dir='',
+                    return_results=True,
+                    sfm_type='',
+                    id_string=''):
     """
     Calculate uncertainty of a GSD. Wrapper for uncertainty().
 
@@ -588,11 +765,11 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,save_results=False,tar_di
     else:
         if not gsd or type(gsd) == str:
             if not inp_path:
-                df = pd.read_csv(gsd , sep=sep)
+                df = pd.read_csv(gsd, sep=sep)
                 gsd_id = Path(gsd).stem
-                
+
             else:
-                df = pd.read_csv(inp_path , sep=sep)
+                df = pd.read_csv(inp_path, sep=sep)
                 gsd_id = Path(inp_path).stem
 
             out_dir = os.path.dirname(gsd)
@@ -610,14 +787,25 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,save_results=False,tar_di
                 except:
                     print('No data found!')
                     return
-                
-            gsd = np.sort(df[column_name].to_numpy())*conv_factor
+
+            gsd = np.sort(df[column_name].to_numpy()) * conv_factor
 
         if not avg_res:
-            avg_res=1
+            avg_res = 1
 
-        med_list, upper_CI, lower_CI, gsd_list = uncertainty(gsd,method=method,scale_err=scale_err,length_err=length_err,
-        sfm_error=sfm_error,num_it=num_it,CI_bounds=CI_bounds,MC_method=MC_method,MC_cutoff=MC_cutoff,avg_res=avg_res,mute=mute,sfm_type=sfm_type)
+        med_list, upper_CI, lower_CI, gsd_list = uncertainty(
+            gsd,
+            method=method,
+            scale_err=scale_err,
+            length_err=length_err,
+            sfm_error=sfm_error,
+            num_it=num_it,
+            CI_bounds=CI_bounds,
+            MC_method=MC_method,
+            MC_cutoff=MC_cutoff,
+            avg_res=avg_res,
+            mute=mute,
+            sfm_type=sfm_type)
 
         if save_results == True:
             if tar_dir != '':
@@ -625,15 +813,16 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,save_results=False,tar_di
                 os.makedirs(Path(tar_dir), exist_ok=True)
                 out_dir = tar_dir
             elif tar_dir == '':
-                if not inp_path or len(inp_path)==0:
+                if not inp_path or len(inp_path) == 0:
                     out_dir = os.getcwd()
                 elif inp_path:
                     out_dir = Path(inp_path).parent
                 #out_dir = inp_path.split('\\')[0]+'/'
-            outpath = Path(f'{out_dir}/{gsd_id}{method}{id_string}_perc_uncert.txt')
+            outpath = Path(
+                f'{out_dir}/{gsd_id}{method}{id_string}_perc_uncert.txt')
 
             with open(outpath, 'w') as f:
-                fwriter = csv.writer(f,delimiter=';')
+                fwriter = csv.writer(f, delimiter=';')
                 fwriter.writerow(gsd_list)
                 fwriter.writerow(med_list)
                 fwriter.writerow(upper_CI)
@@ -641,32 +830,68 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,save_results=False,tar_di
                 f.close()
 
                 if mute == False:
-                    print('Results for',gsd_id + id_string + '_perc_uncert','successfully saved.')
+                    print('Results for', gsd_id + id_string + '_perc_uncert',
+                          'successfully saved.')
 
         if return_results == True:
             return med_list, upper_CI, lower_CI, gsd_list, gsd_id
 
-def uncertainty(gsd,method='bootstrapping',scale_err=0.1,length_err=1,sfm_error=None,num_it=1000,CI_bounds=[2.5,97.5],
-MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,sfm_type=''):
+
+def uncertainty(gsd,
+                method='bootstrapping',
+                scale_err=0.1,
+                length_err=1,
+                sfm_error=None,
+                num_it=1000,
+                CI_bounds=[2.5, 97.5],
+                MC_method='truncnorm',
+                MC_cutoff=0,
+                avg_res=1,
+                mute=False,
+                sfm_type=''):
     """
     Calculate uncertainty of a GSD. 
     """
 
     med_list = []
     if method == 'bootstrapping':
-        med_list, upper_CI, lower_CI = bootstrapping(gsd,num_it=num_it,CI_bounds=CI_bounds)
+        med_list, upper_CI, lower_CI = bootstrapping(gsd,
+                                                     num_it=num_it,
+                                                     CI_bounds=CI_bounds)
 
     if method == 'MC':
-        res_list = MC_with_length_scale(gsd,scale_err,length_err,method=MC_method,num_it=num_it,cutoff=MC_cutoff,mute=mute)
-        med_list, upper_CI, lower_CI = get_MC_percentiles(res_list,CI_bounds=CI_bounds, mute = mute)
+        res_list = MC_with_length_scale(gsd,
+                                        scale_err,
+                                        length_err,
+                                        method=MC_method,
+                                        num_it=num_it,
+                                        cutoff=MC_cutoff,
+                                        mute=mute)
+        med_list, upper_CI, lower_CI = get_MC_percentiles(res_list,
+                                                          CI_bounds=CI_bounds,
+                                                          mute=mute)
 
     if method == 'MC_SfM':
         if sfm_type == 'OM':
-            res_list = MC_with_sfm_err_OM(gsd,sfm_error=sfm_error,avg_res=avg_res,num_it=num_it,cutoff=MC_cutoff,method=MC_method,mute=mute)
-            med_list, upper_CI, lower_CI = get_MC_percentiles(res_list,CI_bounds=CI_bounds, mute = mute)
+            res_list = MC_with_sfm_err_OM(gsd,
+                                          sfm_error=sfm_error,
+                                          avg_res=avg_res,
+                                          num_it=num_it,
+                                          cutoff=MC_cutoff,
+                                          method=MC_method,
+                                          mute=mute)
+            med_list, upper_CI, lower_CI = get_MC_percentiles(
+                res_list, CI_bounds=CI_bounds, mute=mute)
         else:
-            res_list = MC_with_sfm_err_SI(gsd,sfm_error=sfm_error,avg_res=avg_res,num_it=num_it,cutoff=MC_cutoff,method=MC_method,mute=mute)
-            med_list, upper_CI, lower_CI = get_MC_percentiles(res_list,CI_bounds=CI_bounds, mute = mute)
+            res_list = MC_with_sfm_err_SI(gsd,
+                                          sfm_error=sfm_error,
+                                          avg_res=avg_res,
+                                          num_it=num_it,
+                                          cutoff=MC_cutoff,
+                                          method=MC_method,
+                                          mute=mute)
+            med_list, upper_CI, lower_CI = get_MC_percentiles(
+                res_list, CI_bounds=CI_bounds, mute=mute)
 
     if len(gsd) >= 1:
         gsd_list = [np.percentile(gsd, p, axis=0) for p in range(100)]
@@ -674,12 +899,13 @@ MC_method='truncnorm',MC_cutoff=0,avg_res=1,mute=False,sfm_type=''):
         gsd_list = np.zeros(100)
 
     if med_list is not None:
-        if len(med_list) <1:
+        if len(med_list) < 1:
             med_list = np.zeros(100)
             upper_CI = np.zeros(100)
             lower_CI = np.zeros(100)
 
     return med_list, upper_CI, lower_CI, gsd_list
+
 
 def compile_sfm_error(from_file=''):
     """
@@ -687,13 +913,12 @@ def compile_sfm_error(from_file=''):
     """
 
     if from_file:
-        sfm_err_l,sfm_error_i = [],{}
+        sfm_err_l, sfm_error_i = [], {}
         err_df = pd.read_csv(from_file)
 
-        for row in range(len(err_df)):    
+        for row in range(len(err_df)):
             for col in err_df:
-                sfm_error_i[col] =err_df[col][row]
+                sfm_error_i[col] = err_df[col][row]
             sfm_err_l.append(sfm_error_i)
 
     return sfm_err_l
-

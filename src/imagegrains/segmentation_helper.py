@@ -1,4 +1,5 @@
 import os
+
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 import pickle, cv2, shutil
@@ -16,7 +17,8 @@ from tifffile import imwrite
 from imagegrains import grainsizing, data_loader, plotting, __cp_version__
 from cellpose import metrics, models, io
 
-def check_labels(labels,tar_dir='', lbl_str='_mask', mask_format='tif'):
+
+def check_labels(labels, tar_dir='', lbl_str='_mask', mask_format='tif'):
     """
     This function checks if the labels are in the correct format. If not, it renames the labels to the correct format.
     The labels are renamed to the format: <image_ID><lbl_str>.<mask_format>
@@ -43,17 +45,18 @@ def check_labels(labels,tar_dir='', lbl_str='_mask', mask_format='tif'):
         if lbl_str in label:
             continue
         else:
-            img= io.imread(str(label))
+            img = io.imread(str(label))
             img_id = Path(label).stem
             print(img_id)
-            imgpath = Path(tar_dir)/f'{img_id}{lbl_str}.{mask_format}'
-            io.imsave(str(imgpath),img)
+            imgpath = Path(tar_dir) / f'{img_id}{lbl_str}.{mask_format}'
+            io.imsave(str(imgpath), img)
             track_l.append(img_id)
 
     if len(track_l) == 0:
         print('No files renamed.')
 
     return track_l
+
 
 def check_im_label_pairs(img_list, lbl_list):
     """
@@ -70,26 +73,40 @@ def check_im_label_pairs(img_list, lbl_list):
 
     """
 
-    error_list=[]
+    error_list = []
 
     for image in img_list:
         img_id = Path(image).stem
-        
+
         if any(img_id in x for x in lbl_list):
             continue
         else:
             error_list.append(image)
 
-    if len(error_list)==0:
+    if len(error_list) == 0:
         print('All images have labels.')
 
     return error_list
 
-def custom_train(image_path, pretrained_model = None,datstring = None,
-                lr = 0.2, nepochs = 1000,chan1 = 0, chan2= 0, gpu = True, batch_size = 8, use_bfloat16 = True,
-                mask_filter = '_mask', rescale = False, save_each = False, return_model = False,
-                save_every = 100,model_name = None, label_check = True,cp_version=__cp_version__):
-    
+
+def custom_train(image_path,
+                 pretrained_model=None,
+                 datstring=None,
+                 lr=0.2,
+                 nepochs=1000,
+                 chan1=0,
+                 chan2=0,
+                 gpu=True,
+                 batch_size=8,
+                 use_bfloat16=True,
+                 mask_filter='_mask',
+                 rescale=False,
+                 save_each=False,
+                 return_model=False,
+                 save_every=100,
+                 model_name=None,
+                 label_check=True,
+                 cp_version=__cp_version__):
     """
     This function trains a model on the images and labels in the specified directory. The images and labels should be in the same directory. The labels should be in the format: <image_ID>_mask.<mask_format>
     
@@ -113,23 +130,24 @@ def custom_train(image_path, pretrained_model = None,datstring = None,
     """
 
     _, _ = io.logger_setup()
-    train_images,train_masks,test_images,test_masks = data_loader.find_data(image_path,mask_str=mask_filter)
+    train_images, train_masks, test_images, test_masks = data_loader.find_data(
+        image_path, mask_str=mask_filter)
 
     if label_check == True:
-        check_labels(train_masks);
-        check_labels(test_masks);
-        check_im_label_pairs(train_images,train_masks);
-        check_im_label_pairs(test_images,test_masks);
+        check_labels(train_masks)
+        check_labels(test_masks)
+        check_im_label_pairs(train_images, train_masks)
+        check_im_label_pairs(test_images, test_masks)
 
-    train_data,train_labels,test_data,test_labels = [],[],[],[]
-    for x1,y1 in zip(train_images,train_masks):
+    train_data, train_labels, test_data, test_labels = [], [], [], []
+    for x1, y1 in zip(train_images, train_masks):
         train_data.append(io.imread(str(x1)))
         train_labels.append(io.imread(str(y1)))
 
-    for x2,y2 in zip(test_images,test_masks):
+    for x2, y2 in zip(test_images, test_masks):
         test_data.append(io.imread(str(x2)))
         test_labels.append(io.imread(str(y2)))
-    
+
     if not model_name:
         model_name = 'new_model'
 
@@ -137,35 +155,62 @@ def custom_train(image_path, pretrained_model = None,datstring = None,
         channels = None
 
         if not pretrained_model:
-            model = models.CellposeModel(gpu=gpu,pretrained_model=None,use_bfloat16=use_bfloat16)
+            model = models.CellposeModel(gpu=gpu,
+                                         pretrained_model=None,
+                                         use_bfloat16=use_bfloat16)
         else:
-            model = models.CellposeModel(gpu=gpu,pretrained_model=pretrained_model,use_bfloat16=use_bfloat16)
+            model = models.CellposeModel(gpu=gpu,
+                                         pretrained_model=pretrained_model,
+                                         use_bfloat16=use_bfloat16)
 
     else:
-        channels = [chan1,chan2]
+        channels = [chan1, chan2]
         if not datstring:
             datstring = '000815'
             model_name = f'{model_name}.{datstring}'
         if pretrained_model == 'nuclei':
-            model = models.CellposeModel(gpu=gpu,model_type='nuclei')
+            model = models.CellposeModel(gpu=gpu, model_type='nuclei')
         elif pretrained_model == 'cyto':
-            model = models.CellposeModel(gpu=gpu,model_type='cyto')
+            model = models.CellposeModel(gpu=gpu, model_type='cyto')
         if not pretrained_model:
-            model = models.CellposeModel(gpu=gpu,pretrained_model=None)
-    
+            model = models.CellposeModel(gpu=gpu, pretrained_model=None)
+
     try:
-        model.train(train_data,train_labels,train_images,test_data,test_labels,test_images,channels =channels,
-                rescale=rescale,learning_rate=lr,save_path=image_path, batch_size=batch_size,
-                n_epochs=nepochs,save_each=save_each,save_every=save_every,model_name=model_name)
+        model.train(train_data,
+                    train_labels,
+                    train_images,
+                    test_data,
+                    test_labels,
+                    test_images,
+                    channels=channels,
+                    rescale=rescale,
+                    learning_rate=lr,
+                    save_path=image_path,
+                    batch_size=batch_size,
+                    n_epochs=nepochs,
+                    save_each=save_each,
+                    save_every=save_every,
+                    model_name=model_name)
     except KeyboardInterrupt:
-            print('Training interrupted.')
+        print('Training interrupted.')
 
     if return_model == True:
-        return model 
-    
-def predict_single_image(image_path, model,channels=[0,0], diameter=None,
-                         min_size=15, rescale=None, config=None, return_results=False,
-                         mute=False, save_masks=True,tar_dir='',model_id='',cp_version=__cp_version__):
+        return model
+
+
+def predict_single_image(image_path,
+                         model,
+                         channels=[0, 0],
+                         diameter=None,
+                         min_size=15,
+                         rescale=None,
+                         config=None,
+                         return_results=False,
+                         mute=False,
+                         save_masks=True,
+                         tar_dir='',
+                         model_id='',
+                         cp_version=__cp_version__):
     '''
     Segment one or multiple images with a trained model.
     '''
@@ -185,22 +230,34 @@ def predict_single_image(image_path, model,channels=[0,0], diameter=None,
         if config:
             try:
                 eval_str = ''
-                for key,val in config.items():
+                for key, val in config.items():
                     if not eval_str:
-                        i_str=f'{key}={val}'
+                        i_str = f'{key}={val}'
                     else:
-                        i_str=f',{key}={val}'
-                    eval_str+=i_str
-                exec(f'masks, flows, styles = model.eval(img, diameter=diameter,rescale=rescale,min_size=min_size,channels=channels, {eval_str})')
+                        i_str = f',{key}={val}'
+                    eval_str += i_str
+                exec(
+                    f'masks, flows, styles = model.eval(img, diameter=diameter,rescale=rescale,min_size=min_size,channels=channels, {eval_str})'
+                )
             except AttributeError:
-                print('Config file is not formatted correctly. Please check the documentation for more information.')
+                print(
+                    'Config file is not formatted correctly. Please check the documentation for more information.'
+                )
             except SyntaxError:
-                print('Diameter,rescale,min_size,channels are not allowed to be overwritten.')
+                print(
+                    'Diameter,rescale,min_size,channels are not allowed to be overwritten.'
+                )
         else:
-            masks, flows, styles = model.eval(img, diameter=diameter, rescale=rescale, min_size=min_size, channels=channels); 
-        
+            masks, flows, styles = model.eval(img,
+                                              diameter=diameter,
+                                              rescale=rescale,
+                                              min_size=min_size,
+                                              channels=channels)
+
         if save_masks == False and return_results == False:
-            print('Saving and returning of results were switched of - therefore mask saving was turned on!')
+            print(
+                'Saving and returning of results were switched of - therefore mask saving was turned on!'
+            )
             save_masks = True
 
         if save_masks == True:
@@ -208,26 +265,40 @@ def predict_single_image(image_path, model,channels=[0,0], diameter=None,
                 os.makedirs(Path(tar_dir), exist_ok=True)
                 parent_folder = Path(tar_dir)
             else:
-                parent_folder = Path(image_path[0]).parent.joinpath('predictions')
+                parent_folder = Path(
+                    image_path[0]).parent.joinpath('predictions')
                 os.makedirs(parent_folder, exist_ok=True)
-            
-            for ind, id in enumerate(img_id):
-                io.imsave(parent_folder.joinpath(f'{id}_{model_id}_pred.tif'),masks[ind])
 
-        if mute== False:
+            for ind, id in enumerate(img_id):
+                io.imsave(parent_folder.joinpath(f'{id}_{model_id}_pred.tif'),
+                          masks[ind])
+
+        if mute == False:
             print('Sucessfully created predictions for one image(s).')
     except KeyboardInterrupt:
         print('Aborted.')
-    
+
     if return_results == True:
         return masks, flows, styles
     else:
         return None
 
-def predict_folder(image_path, model, image_format='jpg', filter_str='',
-                   channels=[0,0], diameter=None, min_size=15, rescale=None,
-                   config=None,tar_dir='', save_masks=True,return_results=True,
-                   mute=False, model_id='',cp_version=__cp_version__):
+
+def predict_folder(image_path,
+                   model,
+                   image_format='jpg',
+                   filter_str='',
+                   channels=[0, 0],
+                   diameter=None,
+                   min_size=15,
+                   rescale=None,
+                   config=None,
+                   tar_dir='',
+                   save_masks=True,
+                   return_results=True,
+                   mute=False,
+                   model_id='',
+                   cp_version=__cp_version__):
     """
     This function takes in a directory containing images, and uses a pre-trained model to predict segmentation masks for the images.
     If `return_results` is `True` respective lists of 1D arrays for predicted *masks*, *flows* and *styles* 
@@ -269,53 +340,70 @@ def predict_folder(image_path, model, image_format='jpg', filter_str='',
 
     """
 
-    image_path = str(Path(image_path).as_posix()) #ensure that Path is a string for cellpose classes
-    mask_l,flow_l,styles_l,id_list,img_l = [],[],[],[],[]
+    image_path = str(Path(image_path).as_posix()
+                     )  #ensure that Path is a string for cellpose classes
+    mask_l, flow_l, styles_l, id_list, img_l = [], [], [], [], []
 
     try:
-        img_l = natsorted(glob(f'{Path(image_path)}/*{filter_str}*.{image_format}'))
+        img_l = natsorted(
+            glob(f'{Path(image_path)}/*{filter_str}*.{image_format}'))
         id_list = [Path(file).stem for file in img_l]
 
-        if mute== False:
-            print('Predicting for ',image_path,'...')
-            
-        for count, file in enumerate(tqdm(img_l, desc=image_path, unit='image', colour='CYAN')):
-            if any(x in id_list[count] for x in ['flow','flows','masks','mask','pred','composite']):
+        if mute == False:
+            print('Predicting for ', image_path, '...')
+
+        for count, file in enumerate(
+                tqdm(img_l, desc=image_path, unit='image', colour='CYAN')):
+            if any(x in id_list[count] for x in
+                   ['flow', 'flows', 'masks', 'mask', 'pred', 'composite']):
                 continue
-            mask, flow, style = predict_single_image(
-                image_path=file,
-                model=model,
-                channels=channels,
-                diameter=diameter,
-                min_size=min_size,
-                rescale=rescale,
-                config=config,
-                return_results=True,
-                save_masks=save_masks,
-                mute=mute,
-                tar_dir=tar_dir,
-                model_id=model_id)
+            mask, flow, style = predict_single_image(image_path=file,
+                                                     model=model,
+                                                     channels=channels,
+                                                     diameter=diameter,
+                                                     min_size=min_size,
+                                                     rescale=rescale,
+                                                     config=config,
+                                                     return_results=True,
+                                                     save_masks=save_masks,
+                                                     mute=mute,
+                                                     tar_dir=tar_dir,
+                                                     model_id=model_id)
 
             mask_l.append(mask)
             flow_l.append(flow)
             styles_l.append(style)
 
-        if mute== False:
-            print(f'Sucessfully created predictions for', {count},'image(s).')
+        if mute == False:
+            print(f'Sucessfully created predictions for', {count}, 'image(s).')
     except KeyboardInterrupt:
         print('Aborted.')
 
     if return_results == True:
         return mask_l, flow_l, styles_l, id_list, img_l
-    else: 
-        mask_l, flow_l, styles_l, id_list, img_l = [],[],[],[],[]
+    else:
+        mask_l, flow_l, styles_l, id_list, img_l = [], [], [], [], []
 
         return mask_l, flow_l, styles_l, id_list, img_l
 
-def predict_dataset(image_path, model,image_format='jpg', channels=[0,0],
-                    diameter=None, min_size=15, rescale=None, config=None, tar_dir='',
-                    return_results=False, save_masks=True, mute=False,use_bfloat16=True,
-                    do_subfolders=False, model_id='',use_gpu=True,cp_version=__cp_version__):
+
+def predict_dataset(image_path,
+                    model,
+                    image_format='jpg',
+                    channels=[0, 0],
+                    diameter=None,
+                    min_size=15,
+                    rescale=None,
+                    config=None,
+                    tar_dir='',
+                    return_results=False,
+                    save_masks=True,
+                    mute=False,
+                    use_bfloat16=True,
+                    do_subfolders=False,
+                    model_id='',
+                    use_gpu=True,
+                    cp_version=__cp_version__):
     """
     Wrapper for helper.prediction.predict_folder() for a dataset that is organised in subfolders (e.g., in directories named `train`,`test`)
 
@@ -342,45 +430,76 @@ def predict_dataset(image_path, model,image_format='jpg', channels=[0,0],
 
     """
 
-    mask_ll,flow_ll,styles_ll,list_of_id_lists,=[],[],[],[]
+    mask_ll, flow_ll, styles_ll, list_of_id_lists, = [], [], [], []
 
     if type(model) != models.CellposeModel:
         try:
             model_path = str(Path(model).as_posix())
             if cp_version > 3:
-                model = models.CellposeModel(gpu=use_gpu, pretrained_model=model_path, use_bfloat16=use_bfloat16)
+                model = models.CellposeModel(gpu=use_gpu,
+                                             pretrained_model=model_path,
+                                             use_bfloat16=use_bfloat16)
             else:
-                model = models.CellposeModel(gpu=use_gpu, pretrained_model=model_path)
+                model = models.CellposeModel(gpu=use_gpu,
+                                             pretrained_model=model_path)
             if not model_id:
                 model_id = Path(model_path).stem
         except Exception as err:
-            print(f"Could not load model. {err}: / Please check Path or switch to CPU in case of not enough GPU memory.")
+            print(
+                f"Could not load model. {err}: / Please check Path or switch to CPU in case of not enough GPU memory."
+            )
             return
-        
-    working_directories = data_loader.assert_work_dirs(image_path,do_subfolders=do_subfolders)
+
+    working_directories = data_loader.assert_work_dirs(
+        image_path, do_subfolders=do_subfolders)
 
     for working_directory in working_directories:
         check_l = natsorted(glob(f'{working_directory}/*.{image_format}'))
 
-        if len(check_l)>0:
-            working_directory = str(Path(working_directory).as_posix()) #ensure that working directory is a string for cellpose classes
-            mask_l_i,flow_l_i,styles_l_i,id_list_i,_ = predict_folder(working_directory,model,image_format=image_format,channels=channels,diameter=diameter,
-            min_size=min_size,rescale=rescale,config=config,tar_dir=tar_dir,save_masks=save_masks,mute=mute,model_id=model_id)
-            if return_results==True:
-                for idx,x in enumerate(mask_l_i):
+        if len(check_l) > 0:
+            working_directory = str(Path(working_directory).as_posix(
+            ))  #ensure that working directory is a string for cellpose classes
+            mask_l_i, flow_l_i, styles_l_i, id_list_i, _ = predict_folder(
+                working_directory,
+                model,
+                image_format=image_format,
+                channels=channels,
+                diameter=diameter,
+                min_size=min_size,
+                rescale=rescale,
+                config=config,
+                tar_dir=tar_dir,
+                save_masks=save_masks,
+                mute=mute,
+                model_id=model_id)
+            if return_results == True:
+                for idx, x in enumerate(mask_l_i):
                     mask_ll.append(x)
                     flow_ll.append(flow_l_i[idx])
                     styles_ll.append(styles_l_i[idx])
                     list_of_id_lists.append(id_list_i[idx])
         else:
             continue
-    
-    return mask_ll,flow_ll,styles_ll,list_of_id_lists
 
-def batch_predict(model_dir, dir_paths, configuration=None, image_format='jpg',use_bfloat16=True,
-                  use_GPU=True, channels=[0,0], diameter=None, min_size=15,
-                  rescale=None, tar_dir='', return_results=False, save_masks=True,
-                  mute=False, do_subfolders=False, cp_version=__cp_version__):
+    return mask_ll, flow_ll, styles_ll, list_of_id_lists
+
+
+def batch_predict(model_dir,
+                  dir_paths,
+                  configuration=None,
+                  image_format='jpg',
+                  use_bfloat16=True,
+                  use_GPU=True,
+                  channels=[0, 0],
+                  diameter=None,
+                  min_size=15,
+                  rescale=None,
+                  tar_dir='',
+                  return_results=False,
+                  save_masks=True,
+                  mute=False,
+                  do_subfolders=False,
+                  cp_version=__cp_version__):
     """
     Wrapper for helper.prediction.predict_dataset() that can do predictions on the same dataset for multiple models from a directory (`model_dir`).
 
@@ -412,52 +531,83 @@ def batch_predict(model_dir, dir_paths, configuration=None, image_format='jpg',u
             model_list = [model_dir]
             model_id_list = [Path(model_dir).stem]
         else:
-            model_list,model_id_list = models_from_zoo(model_dir)
-    else:                   
+            model_list, model_id_list = models_from_zoo(model_dir)
+    else:
         if '.' in str(model_dir):
             model_list = [model_dir]
             model_id_list = [Path(model_dir).stem]
         else:
-            model_list,model_id_list = models_from_zoo(model_dir)
+            model_list, model_id_list = models_from_zoo(model_dir)
 
-    all_results= {}
+    all_results = {}
 
     for m_idx in range(len(model_list)):
         if cp_version > 3:
-            model = models.CellposeModel(gpu=use_GPU,pretrained_model=str(model_list[m_idx]),use_bfloat16=use_bfloat16)
+            model = models.CellposeModel(gpu=use_GPU,
+                                         pretrained_model=str(
+                                             model_list[m_idx]),
+                                         use_bfloat16=use_bfloat16)
         else:
-            model = models.CellposeModel(gpu=use_GPU,pretrained_model=str(model_list[m_idx]))
+            model = models.CellposeModel(gpu=use_GPU,
+                                         pretrained_model=str(
+                                             model_list[m_idx]))
         model_id = model_id_list[m_idx]
-        print(model_id,'found...')
+        print(model_id, 'found...')
 
         if configuration:
-            if len(configuration)>1:
+            if len(configuration) > 1:
                 try:
                     config = configuration[m_idx]
                 except AttributeError:
                     pass
             else:
-                if type(configuration)==dict:
+                if type(configuration) == dict:
                     config = configuration
         else:
             config = None
 
         if type(dir_paths) != list:
             dir_paths = [dir_paths]
-        dir_paths = [str(Path(dir_paths[idx]).as_posix()) for idx in range(len(dir_paths))]
+        dir_paths = [
+            str(Path(dir_paths[idx]).as_posix())
+            for idx in range(len(dir_paths))
+        ]
 
         for d_idx in range(len(dir_paths)):
-            all_mask_l,all_flow_l,all_styles_l,all_id_list = predict_dataset(dir_paths[d_idx],model,
-            image_format=image_format,channels=channels,diameter=diameter,min_size=min_size,rescale=rescale,config=config,tar_dir=tar_dir,
-            return_results=return_results,save_masks=save_masks,mute=mute,do_subfolders=do_subfolders,model_id=model_id,
-            use_bfloat16=use_bfloat16,use_gpu=use_GPU,cp_version=cp_version)
+            all_mask_l, all_flow_l, all_styles_l, all_id_list = predict_dataset(
+                dir_paths[d_idx],
+                model,
+                image_format=image_format,
+                channels=channels,
+                diameter=diameter,
+                min_size=min_size,
+                rescale=rescale,
+                config=config,
+                tar_dir=tar_dir,
+                return_results=return_results,
+                save_masks=save_masks,
+                mute=mute,
+                do_subfolders=do_subfolders,
+                model_id=model_id,
+                use_bfloat16=use_bfloat16,
+                use_gpu=use_GPU,
+                cp_version=cp_version)
             if return_results == True:
-                dataset_res = {'masks':all_mask_l,'flows':all_flow_l,'styles':all_styles_l,'id':all_id_list}
-                all_results[f'{model_id}_{d_idx}']=dataset_res
+                dataset_res = {
+                    'masks': all_mask_l,
+                    'flows': all_flow_l,
+                    'styles': all_styles_l,
+                    'id': all_id_list
+                }
+                all_results[f'{model_id}_{d_idx}'] = dataset_res
 
     return all_results
 
-def models_from_zoo(model_dir, use_GPU=True,cp_version=__cp_version__,use_bfloat16=True):
+
+def models_from_zoo(model_dir,
+                    use_GPU=True,
+                    cp_version=__cp_version__,
+                    use_bfloat16=True):
     """
     Loads pre-trained cellpose model(s) from a folder.
 
@@ -482,44 +632,81 @@ def models_from_zoo(model_dir, use_GPU=True,cp_version=__cp_version__,use_bfloat
 
     try:
         if cp_version > 3:
-            model = models.CellposeModel(gpu=use_GPU,pretrained_model=model_list[0],use_bfloat16=use_bfloat16)  
+            model = models.CellposeModel(gpu=use_GPU,
+                                         pretrained_model=model_list[0],
+                                         use_bfloat16=use_bfloat16)
         else:
-            models.CellposeModel(gpu=use_GPU,pretrained_model=model_list[0])
+            models.CellposeModel(gpu=use_GPU, pretrained_model=model_list[0])
     except:
         print('No cellpose model found in this directory.')
 
-    model_id_list = [Path(model_list[idx]).stem for idx in range(len(model_list))]
+    model_id_list = [
+        Path(model_list[idx]).stem for idx in range(len(model_list))
+    ]
 
-    return model_list,model_id_list
+    return model_list, model_id_list
 
-def combine_preds(preds_small, preds_large, imgs,tar_dir='', model_id='',
-                  filters=None, threshold=None, mute=True, do_composites=True,
-                  remove_intersecting=False, stack_3D=False, file_name=''):
+
+def combine_preds(preds_small,
+                  preds_large,
+                  imgs,
+                  tar_dir='',
+                  model_id='',
+                  filters=None,
+                  threshold=None,
+                  mute=True,
+                  do_composites=True,
+                  remove_intersecting=False,
+                  stack_3D=False,
+                  file_name=''):
     """
     Combines predictions from two models (small and large) into one mask.
 
     """
 
     if tar_dir != '':
-        os.makedirs(tar_dir,exist_ok=True)
+        os.makedirs(tar_dir, exist_ok=True)
 
-    if stack_3D==False:    
+    if stack_3D == False:
         if type(imgs) == np.ndarray and imgs.ndim > 2:
-                print('Numpy.ndarray passed - trying 3D combination!')
-                stack_3D = True
+            print('Numpy.ndarray passed - trying 3D combination!')
+            stack_3D = True
     print(f'Combining predictions for {len(imgs)} images:')
 
     if stack_3D == True:
-        combine_3D(preds_small,preds_large,tar_dir=tar_dir,model_id=model_id,filters=filters,threshold=threshold,mute=mute,
-                  remove_intersecting=remove_intersecting,file_name=file_name)
+        combine_3D(preds_small,
+                   preds_large,
+                   tar_dir=tar_dir,
+                   model_id=model_id,
+                   filters=filters,
+                   threshold=threshold,
+                   mute=mute,
+                   remove_intersecting=remove_intersecting,
+                   file_name=file_name)
     else:
-        combine_2D(preds_small,preds_large,imgs,tar_dir=tar_dir,model_id=model_id,filters=filters,threshold=threshold,mute=mute,
-                  do_composites=do_composites,remove_intersecting=remove_intersecting)
-        
+        combine_2D(preds_small,
+                   preds_large,
+                   imgs,
+                   tar_dir=tar_dir,
+                   model_id=model_id,
+                   filters=filters,
+                   threshold=threshold,
+                   mute=mute,
+                   do_composites=do_composites,
+                   remove_intersecting=remove_intersecting)
+
     return
 
-def combine_3D(preds_small, preds_large, tar_dir='', model_id='', filters=None,
-               threshold=None, mute=True, remove_intersecting=False, file_name=''):
+
+def combine_3D(preds_small,
+               preds_large,
+               tar_dir='',
+               model_id='',
+               filters=None,
+               threshold=None,
+               mute=True,
+               remove_intersecting=False,
+               file_name=''):
     """
     Combines predictions from two models (small and large) into one mask in 3D.
     """
@@ -537,28 +724,49 @@ def combine_3D(preds_small, preds_large, tar_dir='', model_id='', filters=None,
         print('No file name provided - will use: Stack_3D!')
     #adapt label numbers to ensure no duplicates in 3D
     max_label = np.max(preds_large)
-    preds_small = np.where(preds_small > 0, preds_small + max_label, preds_small)
+    preds_small = np.where(preds_small > 0, preds_small + max_label,
+                           preds_small)
 
-    for masks1,masks2 in tqdm(zip(preds_small,preds_large),desc=str(file_name),unit='slice'):
+    for masks1, masks2 in tqdm(zip(preds_small, preds_large),
+                               desc=str(file_name),
+                               unit='slice'):
         if threshold != None:
-        #filter first with regular quality filters and then split along size_threshold
-            m1,_ = grainsizing.filter_by_threshold_size(masks1,mute=mute,filters=filters,threshold=threshold,remove='small')
-            m2,_ = grainsizing.filter_by_threshold_size(masks2,mute=mute,filters=filters,threshold=threshold,remove='large')
+            #filter first with regular quality filters and then split along size_threshold
+            m1, _ = grainsizing.filter_by_threshold_size(masks1,
+                                                         mute=mute,
+                                                         filters=filters,
+                                                         threshold=threshold,
+                                                         remove='small')
+            m2, _ = grainsizing.filter_by_threshold_size(masks2,
+                                                         mute=mute,
+                                                         filters=filters,
+                                                         threshold=threshold,
+                                                         remove='large')
         elif filters != None:
-        #filter first with regular quality filters 
-            _, m1 = grainsizing.filter_grains(labels=masks1, filters=filters,mask=masks1,mute=mute)
-            _, m2 = grainsizing.filter_grains(labels=masks1, filters=filters,mask=masks2,mute=mute)
-        else: 
+            #filter first with regular quality filters
+            _, m1 = grainsizing.filter_grains(labels=masks1,
+                                              filters=filters,
+                                              mask=masks1,
+                                              mute=mute)
+            _, m2 = grainsizing.filter_grains(labels=masks1,
+                                              filters=filters,
+                                              mask=masks2,
+                                              mute=mute)
+        else:
             m1 = masks1
             m2 = masks2
 
-        if not any(x is None for x in [m1,m2]): 
+        if not any(x is None for x in [m1, m2]):
             #combine masks
-            combined = np.where(m2 == 0, m2 + m1, m2) #simple priority for large grains
+            combined = np.where(m2 == 0, m2 + m1,
+                                m2)  #simple priority for large grains
             if remove_intersecting == True:
-                m3 = np.where(m2 > 0, m1, m2) #create array for intersecting preds
-                conflicting_labels = np.unique(m3) #get labels of conflicting/intersecting grains
-                conflict_list= np.concatenate((conflict_list, conflicting_labels), axis=None)
+                m3 = np.where(m2 > 0, m1,
+                              m2)  #create array for intersecting preds
+                conflicting_labels = np.unique(
+                    m3)  #get labels of conflicting/intersecting grains
+                conflict_list = np.concatenate(
+                    (conflict_list, conflicting_labels), axis=None)
                 conflict_list = np.unique(conflict_list)
         else:
             combined = m1
@@ -567,11 +775,13 @@ def combine_3D(preds_small, preds_large, tar_dir='', model_id='', filters=None,
 
     if remove_intersecting == True:
         for key in conflict_list:
-            new_stack[new_stack == key]=0  #remove entire grain for intersecting preds in 3D
+            new_stack[
+                new_stack ==
+                key] = 0  #remove entire grain for intersecting preds in 3D
 
     if tar_dir == '':
-            data_path= f'{Path.cwd().as_posix()}/predictions/'
-            os.makedirs(data_path,exist_ok=True)
+        data_path = f'{Path.cwd().as_posix()}/predictions/'
+        os.makedirs(data_path, exist_ok=True)
     else:
         data_path = tar_dir
 
@@ -580,51 +790,83 @@ def combine_3D(preds_small, preds_large, tar_dir='', model_id='', filters=None,
 
     return
 
-def combine_2D(preds_small, preds_large, imgs,tar_dir='', model_id='',
-               filters=None, threshold=150, mute=True, do_composites=True,
+
+def combine_2D(preds_small,
+               preds_large,
+               imgs,
+               tar_dir='',
+               model_id='',
+               filters=None,
+               threshold=150,
+               mute=True,
+               do_composites=True,
                remove_intersecting=False):
     """
     Combines predictions from two models (small and large diameters) into one mask in 2D.
     """
 
-    for p_1,p_2,img in tqdm(zip(preds_small,preds_large,imgs),unit='image'):
+    for p_1, p_2, img in tqdm(zip(preds_small, preds_large, imgs),
+                              unit='image'):
         #load preds for small grains
         masks1 = io.imread(p_1)
         #load preds for large grains
         masks2 = io.imread(p_2)
         file_id = Path(img).stem
         #filter first with regular quality filters and then split along size_threshold
-        m1,_ = grainsizing.filter_by_threshold_size(masks1,mute=mute,filters=filters,threshold=threshold,remove='large')
-        m2,props2 = grainsizing.filter_by_threshold_size(masks2,mute=mute,filters=filters,threshold=threshold,remove='small')
-        
-        if not any(x is None for x in [m1,m2,props2]):
+        m1, _ = grainsizing.filter_by_threshold_size(masks1,
+                                                     mute=mute,
+                                                     filters=filters,
+                                                     threshold=threshold,
+                                                     remove='large')
+        m2, props2 = grainsizing.filter_by_threshold_size(masks2,
+                                                          mute=mute,
+                                                          filters=filters,
+                                                          threshold=threshold,
+                                                          remove='small')
+
+        if not any(x is None for x in [m1, m2, props2]):
             #adapt label numbers to ensure no duplicates
-            m1 = np.where(m1 > 0, m1 + np.max(props2['label']), m1) # use not length but max value!
+            m1 = np.where(m1 > 0, m1 + np.max(props2['label']),
+                          m1)  # use not length but max value!
             if remove_intersecting == True:
-                m3 = np.where(m2 > 0, m1, m2) #create array for intersecting preds
-                conflicting_labels = np.unique(m3) #get labels of conflicting/intersecting grains
+                m3 = np.where(m2 > 0, m1,
+                              m2)  #create array for intersecting preds
+                conflicting_labels = np.unique(
+                    m3)  #get labels of conflicting/intersecting grains
                 for key in conflicting_labels:
-                    m1[m1 == key]=0  #remove entire grain for intersecting preds from small preds
+                    m1[m1 ==
+                       key] = 0  #remove entire grain for intersecting preds from small preds
             #combine masks
-            combined = np.where(m2 == 0, m2 + m1, m2) #simple priority for large grains
+            combined = np.where(m2 == 0, m2 + m1,
+                                m2)  #simple priority for large grains
         else:
-            print(f'Could not combine preds for {file_id} due to an empty prediction! Using grains from one inferrence only.')
+            print(
+                f'Could not combine preds for {file_id} due to an empty prediction! Using grains from one inferrence only.'
+            )
             combined = m1
         if tar_dir == '':
-                data_path=f'{Path(img).parent}/predictions/'
-                os.makedirs(data_path,exist_ok=True)
+            data_path = f'{Path(img).parent}/predictions/'
+            os.makedirs(data_path, exist_ok=True)
         else:
             data_path = tar_dir
         filename_i = f'{data_path}/{file_id}_{model_id}_combined_pred.tif'
         cv2.imwrite(filename_i, combined)
         if do_composites == True:
-            plotting.do_composite(img,filename_i,data_path,file_id,model_id=f'{model_id}_combined', tar_dir=tar_dir)
+            plotting.do_composite(img,
+                                  filename_i,
+                                  data_path,
+                                  file_id,
+                                  model_id=f'{model_id}_combined',
+                                  tar_dir=tar_dir)
         if mute == False:
             print(file_id)
 
-    return 
+    return
 
-def eval_image(y_true, y_pred, thresholds=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]):
+
+def eval_image(y_true,
+               y_pred,
+               thresholds=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]):
     """
     Evaluates a single image. Uses cellpose.metrics (https://cellpose.readthedocs.io/en/latest/api.html#module-cellpose.metrics).
     
@@ -645,16 +887,32 @@ def eval_image(y_true, y_pred, thresholds=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8,
     
     """
 
-    ap, tp, fp, fn = metrics.average_precision(label(y_true),label(y_pred),threshold=thresholds)
-    iout, preds = metrics.mask_ious(label(y_true),label(y_pred))
+    ap, tp, fp, fn = metrics.average_precision(label(y_true),
+                                               label(y_pred),
+                                               threshold=thresholds)
+    iout, preds = metrics.mask_ious(label(y_true), label(y_pred))
 
     return ap, tp, fp, fn, iout, preds
 
-def eval_set(imgs, lbls, preds, data_id='', tar_dir='',
-             thresholds = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9],
-             filters={'edge':[False,.05],'px_cutoff':[False,10]},
-             filter_props=['label','area','centroid','major_axis_length','minor_axis_length'],
-             save_results=True, return_results=True, return_test_idx=False, mute=True):
+
+def eval_set(imgs,
+             lbls,
+             preds,
+             data_id='',
+             tar_dir='',
+             thresholds=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9],
+             filters={
+                 'edge': [False, .05],
+                 'px_cutoff': [False, 10]
+             },
+             filter_props=[
+                 'label', 'area', 'centroid', 'major_axis_length',
+                 'minor_axis_length'
+             ],
+             save_results=True,
+             return_results=True,
+             return_test_idx=False,
+             mute=True):
     """
     Evaluates a set of images with eval_image. Saves results to a pkl file.
 
@@ -676,37 +934,56 @@ def eval_set(imgs, lbls, preds, data_id='', tar_dir='',
     eval_results (dict) - Dictionary of evaluation results
 
     """
-    eval_results={}
+    eval_results = {}
 
-    for idx,im in enumerate(imgs):
+    for idx, im in enumerate(imgs):
         img_id = Path(im).stem
         img = io.imread(str(im))
         y_true = io.imread(str(lbls[idx]))
         y_pred = io.imread(str(preds[idx]))
 
         if filters:
-            if np.unique(label(y_true)).any() > 0: #check if labels are not empty
-                _, y_true = grainsizing.filter_grains(labels=y_true,properties=filter_props,filters=filters,mask=y_true)
+            if np.unique(
+                    label(y_true)).any() > 0:  #check if labels are not empty
+                _, y_true = grainsizing.filter_grains(labels=y_true,
+                                                      properties=filter_props,
+                                                      filters=filters,
+                                                      mask=y_true)
             else:
                 if mute == False:
-                    print('!Empty labels for image: ',lbls[idx],' - check if predictions were passed as labels!')
+                    print('!Empty labels for image: ', lbls[idx],
+                          ' - check if predictions were passed as labels!')
                 continue
-                
-            if np.unique(label(y_pred)).any() > 0: #check if prediction is not empty
-                _, y_pred = grainsizing.filter_grains(labels=y_pred,properties=filter_props,filters=filters,mask=y_pred)
-                ap,tp,fp,fn,iout,_ =  eval_image(y_true,y_pred, thresholds=thresholds)
+
+            if np.unique(label(
+                    y_pred)).any() > 0:  #check if prediction is not empty
+                _, y_pred = grainsizing.filter_grains(labels=y_pred,
+                                                      properties=filter_props,
+                                                      filters=filters,
+                                                      mask=y_pred)
+                ap, tp, fp, fn, iout, _ = eval_image(y_true,
+                                                     y_pred,
+                                                     thresholds=thresholds)
             else:
                 if mute == False:
-                    print('! Empty prediction for image: ',preds[idx],' !')
+                    print('! Empty prediction for image: ', preds[idx], ' !')
                 iout = []
                 tp = np.zeros(len(thresholds))
                 fp = np.zeros(len(thresholds))
                 fn = np.zeros(len(thresholds))
                 ap = np.zeros(len(thresholds))
 
-        eval_results[idx] = {'id':img_id,'img':img, 'ap':ap, 'iout':iout,'tp':tp,'fp':fp,'fn':fn}
+        eval_results[idx] = {
+            'id': img_id,
+            'img': img,
+            'ap': ap,
+            'iout': iout,
+            'tp': tp,
+            'fp': fp,
+            'fn': fn
+        }
 
-    if save_results==True:
+    if save_results == True:
         if tar_dir != '':
             os.makedirs(Path(tar_dir), exist_ok=True)
             export = f'{tar_dir}/{data_id}_eval_res.pkl'
@@ -721,24 +998,40 @@ def eval_set(imgs, lbls, preds, data_id='', tar_dir='',
 
     if return_results == True:
         return eval_results
-    
-def eval_wrapper(pred_list, imgs, filterstrings, taglist, filters=None,
-                 save_results=True, m_string='_mask',dataset='', out_path=''):
+
+
+def eval_wrapper(pred_list,
+                 imgs,
+                 filterstrings,
+                 taglist,
+                 filters=None,
+                 save_results=True,
+                 m_string='_mask',
+                 dataset='',
+                 out_path=''):
     """ 
     Wrapper for eval_set to evaluate multiple predictions on the same dataset
     """
-    res_list, tt_list,preds_fil_sort_list = [],[],[]
+    res_list, tt_list, preds_fil_sort_list = [], [], []
 
     for i in range(len(pred_list)):
-        preds_fil_sort = map_preds_to_imgs(pred_list[i],imgs,p_string=filterstrings[i],m_string=m_string)
+        preds_fil_sort = map_preds_to_imgs(pred_list[i],
+                                           imgs,
+                                           p_string=filterstrings[i],
+                                           m_string=m_string)
         test_idxs = find_test_idxs(imgs)
-        i_res = eval_set(imgs,imgs,preds_fil_sort,
-                                            data_id = f'{out_path}{taglist[i]}_on_{dataset}',filters=filters, save_results=save_results)
+        i_res = eval_set(imgs,
+                         imgs,
+                         preds_fil_sort,
+                         data_id=f'{out_path}{taglist[i]}_on_{dataset}',
+                         filters=filters,
+                         save_results=save_results)
         res_list.append(i_res)
         tt_list.append(test_idxs)
         preds_fil_sort_list.append(preds_fil_sort)
 
     return res_list, tt_list, preds_fil_sort_list
+
 
 def map_preds_to_imgs(preds, imgs, p_string='', m_string=''):
     """ 
@@ -771,9 +1064,10 @@ def map_preds_to_imgs(preds, imgs, p_string='', m_string=''):
                 new_preds.append(preds[k])
 
     if not new_preds:
-        print(p_string,' - Could not match prediction to images!')
+        print(p_string, ' - Could not match prediction to images!')
 
     return new_preds
+
 
 def find_test_idxs(lbls):
     """
@@ -786,7 +1080,7 @@ def find_test_idxs(lbls):
     Return
     ------------
     test_idxs (list) - List of indices of the test images
-    """ 
+    """
 
     test_idxs = []
 
@@ -795,6 +1089,7 @@ def find_test_idxs(lbls):
             test_idxs.append(idx)
 
     return test_idxs
+
 
 def map_res_to_imgs(eval_results, imgs):
     """
@@ -811,7 +1106,11 @@ def map_res_to_imgs(eval_results, imgs):
 
     return new_res
 
-def get_stats_for_res(preds, eval_results, test_idxs=None,return_prec_recall=False):
+
+def get_stats_for_res(preds,
+                      eval_results,
+                      test_idxs=None,
+                      return_prec_recall=False):
     """
     Get average precision stats.
 
@@ -826,9 +1125,8 @@ def get_stats_for_res(preds, eval_results, test_idxs=None,return_prec_recall=Fal
     res_stats (list) - List of average precision stats
     """
 
-    tpreds, taps50, tamaps, t_tp, t_fp, t_fn = [],[],[],[],[],[]
-    ttpreds, ttaps50, ttamaps,tt_tp, tt_fp, tt_fn = [],[],[],[],[],[]
-
+    tpreds, taps50, tamaps, t_tp, t_fp, t_fn = [], [], [], [], [], []
+    ttpreds, ttaps50, ttamaps, tt_tp, tt_fp, tt_fn = [], [], [], [], [], []
 
     for i in range(len(preds)):
         a = regionprops_table(label((io.imread(str(preds[i])))))
@@ -838,7 +1136,7 @@ def get_stats_for_res(preds, eval_results, test_idxs=None,return_prec_recall=Fal
         tpap50 = eval_results[i]['tp'][0]
         fpap50 = eval_results[i]['fp'][0]
         fnap50 = eval_results[i]['fn'][0]
-        
+
         if test_idxs:
 
             if i < len(test_idxs):
@@ -863,37 +1161,70 @@ def get_stats_for_res(preds, eval_results, test_idxs=None,return_prec_recall=Fal
             tt_fp.append(fpap50)
             tt_fn.append(fnap50)
 
-    res_stats = [np.sum(tpreds),np.mean(taps50),np.std(taps50),np.mean(tamaps),np.std(tamaps),
-                  np.sum(ttpreds),np.mean(ttaps50),np.std(ttaps50),np.mean(ttamaps),np.std(ttamaps)]
+    res_stats = [
+        np.sum(tpreds),
+        np.mean(taps50),
+        np.std(taps50),
+        np.mean(tamaps),
+        np.std(tamaps),
+        np.sum(ttpreds),
+        np.mean(ttaps50),
+        np.std(ttaps50),
+        np.mean(ttamaps),
+        np.std(ttamaps)
+    ]
 
     if return_prec_recall == True:
-        res_stats2 =[np.sum(t_tp)/(np.sum(t_tp)+np.sum(t_fp)), np.sum(t_tp)/(np.sum(t_tp)+np.sum(t_fn))]
+        res_stats2 = [
+            np.sum(t_tp) / (np.sum(t_tp) + np.sum(t_fp)),
+            np.sum(t_tp) / (np.sum(t_tp) + np.sum(t_fn))
+        ]
         return (res_stats, res_stats2)
     else:
         return res_stats
 
 
-def get_stats_for_run(pred_list, res_list, titles,
-                      p_string_list, labels, test_idxs_list=None):
+def get_stats_for_run(pred_list,
+                      res_list,
+                      titles,
+                      p_string_list,
+                      labels,
+                      test_idxs_list=None):
     """
     Use to define.
     """
 
-    cols = ['model','n_pred_test','mAP50_test','std','mAP50_90_test','std','n_pred_train','mAP50_train','std','mAP50_90_train','std']
+    cols = [
+        'model', 'n_pred_test', 'mAP50_test', 'std', 'mAP50_90_test', 'std',
+        'n_pred_train', 'mAP50_train', 'std', 'mAP50_90_train', 'std'
+    ]
     res_stats = pd.DataFrame(columns=cols)
 
     for j in range(len(pred_list)):
-        sorted = map_preds_to_imgs(pred_list[j],labels,p_string=p_string_list[j],m_string='_mask')
+        sorted = map_preds_to_imgs(pred_list[j],
+                                   labels,
+                                   p_string=p_string_list[j],
+                                   m_string='_mask')
         if test_idxs_list:
-            entry = get_stats_for_res(sorted,res_list[j],test_idxs=test_idxs_list[j])
+            entry = get_stats_for_res(sorted,
+                                      res_list[j],
+                                      test_idxs=test_idxs_list[j])
         else:
-            entry = get_stats_for_res(sorted,res_list[j])
-        res_stats.loc[j] = [titles[j]]+entry
+            entry = get_stats_for_res(sorted, res_list[j])
+        res_stats.loc[j] = [titles[j]] + entry
 
     return res_stats
 
-def get_style_vectors(do_inference=True, tar_dir='', model='default', use_gpu=True,
-                      im_paths=None, mute = True,res_file=None,cp_version=__cp_version__,use_bfloat16=True):
+
+def get_style_vectors(do_inference=True,
+                      tar_dir='',
+                      model='default',
+                      use_gpu=True,
+                      im_paths=None,
+                      mute=True,
+                      res_file=None,
+                      cp_version=__cp_version__,
+                      use_bfloat16=True):
     """
     Use to define.
     """
@@ -902,14 +1233,14 @@ def get_style_vectors(do_inference=True, tar_dir='', model='default', use_gpu=Tr
         homepath = Path.home().joinpath('imagegrains')
         if cp_version > 3:
             model = f'{homepath}/models/IG2_full_set_cp_SAM'
-        else:   
+        else:
             model = f'{homepath}/models/IG2_full_set.200525'
 
     if not model:
         try:
             if cp_version > 3:
                 model = f'{homepath}/models/IG2_full_set_cp_SAM'
-            else:   
+            else:
                 model = f'{homepath}/models/IG2_full_set.200525'
         except:
             pass
@@ -921,14 +1252,21 @@ def get_style_vectors(do_inference=True, tar_dir='', model='default', use_gpu=Tr
         if im_paths:
             print(f'Running inference for styles with {Path(model).name}...')
             if cp_version > 3:
-                model = models.CellposeModel(gpu=use_gpu,pretrained_model=model,use_bfloat16=use_bfloat16)
+                model = models.CellposeModel(gpu=use_gpu,
+                                             pretrained_model=model,
+                                             use_bfloat16=use_bfloat16)
             else:
-                model = models.CellposeModel(gpu=use_gpu,pretrained_model=model)
+                model = models.CellposeModel(gpu=use_gpu,
+                                             pretrained_model=model)
             test_styles,train_styles,testnames,trainnames,testpaths,trainpaths = [],[],[],[],[],[]
 
             for path in im_paths:
-                _,_,styles,ids,imgs=predict_folder(path,model,min_size=-1, mute=True,return_results=True)
-                for styli,idi,imgi in zip(styles,ids,imgs):
+                _, _, styles, ids, imgs = predict_folder(path,
+                                                         model,
+                                                         min_size=-1,
+                                                         mute=True,
+                                                         return_results=True)
+                for styli, idi, imgi in zip(styles, ids, imgs):
                     imgi = Path(imgi).as_posix()
                     if '/test' in imgi:
                         test_styles.append(styli)
@@ -938,42 +1276,49 @@ def get_style_vectors(do_inference=True, tar_dir='', model='default', use_gpu=Tr
                         train_styles.append(styli)
                         trainnames.append(idi)
                         trainpaths.append(imgi)
-            res_dict = {'train':train_styles, 'train_ids':trainnames,'train_paths':trainpaths,
-                        'test':test_styles,'test_ids':testnames,'test_paths':testpaths}
+            res_dict = {
+                'train': train_styles,
+                'train_ids': trainnames,
+                'train_paths': trainpaths,
+                'test': test_styles,
+                'test_ids': testnames,
+                'test_paths': testpaths
+            }
             with open(f'{tar_dir}/res_tSNE.pkl', 'wb') as handle:
                 pickle.dump(res_dict, handle)
-        else: 
+        else:
             print('No path to images provided!')
-            return [],[],[],[],[],[]
+            return [], [], [], [], [], []
     else:
 
         if not res_file:
-            try: 
+            try:
                 homepath = homepath = Path.home().joinpath('imagegrains')
                 res_file = f'{homepath}/demo_data/res_tSNE.pkl'
             except:
                 print('Could not find file with style vectors!')
-        res_file=Path(res_file).as_posix()
+        res_file = Path(res_file).as_posix()
         pkl_file = open(f'{res_file}', 'rb')
         tres = pickle.load(pkl_file)
-        
+
         train_styles = tres['train']
         trainnames = tres['train_ids']
-        
+
         try:
             test_styles = tres['test']
             testnames = tres['test_ids']
         except:
-            test_styles,testnames= [],[]
-        
+            test_styles, testnames = [], []
+
         try:
             testpaths = tres['test_paths']
             trainpaths = tres['train_paths']
         except:
-            trainpaths,testpaths = [],[]
+            trainpaths, testpaths = [], []
         pkl_file.close()
 
-    return train_styles, trainnames, trainpaths, test_styles, testnames,testpaths
+    return train_styles, trainnames, trainpaths, test_styles, testnames, testpaths
+
 
 def keep_tif_crs(imgs, preds, mute=True):
     """
@@ -988,33 +1333,37 @@ def keep_tif_crs(imgs, preds, mute=True):
     
     """
 
-    try: 
+    try:
         from osgeo import gdal
         gdal.UseExceptions()
 
         try:
-            for im,pr in zip(imgs,preds):
+            for im, pr in zip(imgs, preds):
                 #copy tfw file if existing
                 src_tfw = f'{Path(im).parent.as_posix()}/{Path(im).stem}.tfw'
                 tar_tfw = f'{Path(pr).parent.as_posix()}/{Path(pr).stem}.tfw'
-                shutil.copy(src_tfw,tar_tfw)
+                shutil.copy(src_tfw, tar_tfw)
                 #copy georeference if existing
                 dataset = gdal.Open(im)
-                projection   = dataset.GetProjection()
+                projection = dataset.GetProjection()
                 geotransform = dataset.GetGeoTransform()
                 #update metadata
-                dataset2 = gdal.Open(pr, gdal.GA_Update)    
-                dataset2.SetProjection( projection )
-                dataset2.SetGeoTransform( geotransform )             
+                dataset2 = gdal.Open(pr, gdal.GA_Update)
+                dataset2.SetProjection(projection)
+                dataset2.SetGeoTransform(geotransform)
                 #close raster files
                 dataset = None
                 dataset2 = None
         except:
             if mute == False:
-                print('>> Georeference of tif/tiff files incomplete. Predictions might not be correctly referenced.')
+                print(
+                    '>> Georeference of tif/tiff files incomplete. Predictions might not be correctly referenced.'
+                )
             pass
 
     except ModuleNotFoundError:
         if mute == False:
-            print('>> GDAL not installed. Please install GDAL to keep CRS info for GeoTIFF files.')
+            print(
+                '>> GDAL not installed. Please install GDAL to keep CRS info for GeoTIFF files.'
+            )
         pass
