@@ -346,20 +346,20 @@ def grains_from_masks(masks,
 
     #some data cleaning
     try:
-        props_df.rename(columns={
-            'minor_axis_length': 'ell: b-axis (px)',
-            'major_axis_length': 'ell: a-axis (px)',
-            'centroid-0': 'centerpoint y',
-            'centroid-1': 'centerpoint x',
-            'local_centroid-0': 'local centerpoint y',
-            'local_centroid-1': 'local centerpoint x',
-            'bbox-0': 'bbox y1',
-            'bbox-1': 'bbox x1',
-            'bbox-2': 'bbox y2',
-            'bbox-3': 'bbox x2',
-            'solidity': 'convexity'
-        },
-                        inplace=True)
+        props_df = props_df.rename(
+            columns={
+                'minor_axis_length': 'ell: b-axis (px)',
+                'major_axis_length': 'ell: a-axis (px)',
+                'centroid-0': 'centerpoint y',
+                'centroid-1': 'centerpoint x',
+                'local_centroid-0': 'local centerpoint y',
+                'local_centroid-1': 'local centerpoint x',
+                'bbox-0': 'bbox y1',
+                'bbox-1': 'bbox x1',
+                'bbox-2': 'bbox y2',
+                'bbox-3': 'bbox x2',
+                'solidity': 'convexity'
+            })
 
     except:
         print('Modified DataFrame structure - check results.')
