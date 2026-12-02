@@ -17,7 +17,8 @@ dynamic = ["version"]
 dependencies = [
     "cellpose >= 4.0.9, < 4.3.0",
     "imagecodecs",
-    "numpy <= 2.2",
+    "numpy <= 2.2; python_version < '3.14'",
+    "numpy >= 2.3.2, < 3; python_version >= '3.14'",
     "matplotlib >= 3.7.1",
     "scikit-image >= 0.20.0",
     "pandas >= 2.0.0",
