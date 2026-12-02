@@ -826,7 +826,8 @@ def batch_outline(labels,
     labels, imgs : iterable
         Corresponding mask and image paths, paired using ``zip``.
     tar_dir : str or Path
-        Output directory passed to ``export_grain_outline``.
+        Output directory passed to ``export_grain_outline``. An empty
+        value uses ``grain outlines`` in the current working directory.
     prop_l : list or None
         Optional region-property lists corresponding to the inputs.
     padding : bool
@@ -894,7 +895,8 @@ def export_grain_outline(masks,
     method : str
         ``'mask_outline'`` or ``'convex_hull'``.
     tar_dir : str or Path
-        Parent output directory.
+        Parent output directory. An empty value uses ``grain outlines``
+        in the current working directory.
     padding : bool
         Pad masks before extracting contours.
     padding_size : int
@@ -922,6 +924,8 @@ def export_grain_outline(masks,
 
     if tar_dir != '':
         tar_dir = str(Path(tar_dir).as_posix())
+    else:
+        tar_dir = str(Path.cwd().joinpath('grain outlines'))
 
     tar_dir = f'{tar_dir}/{file_id}/'
     os.makedirs(tar_dir, exist_ok=True)
@@ -1102,7 +1106,9 @@ def resample_masks(masks,
     Returns
     -------
     tuple
-        Resampled mask and the generated X and Y coordinates.
+        Resampled mask and the generated coordinates. For
+        ``'centerpoint'``, coordinates are scalar row and column indices
+        calculated as ``(height // 2, width // 2)``.
     """
 
     w, h = masks.shape[0], masks.shape[1]
@@ -1169,7 +1175,7 @@ def resample_masks(masks,
     #centerpoint resampling
 
     if method == 'centerpoint':
-        xx, yy = int(h / 2), int(w / 2)
+        xx, yy = w // 2, h // 2
 
         if mute == False:
             print(f'keeping only grains at {xx},{yy}.')
