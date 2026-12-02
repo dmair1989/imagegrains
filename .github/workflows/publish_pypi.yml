@@ -3,7 +3,10 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-    
+
+permissions:
+  contents: read
+
 jobs:
   test:
     name: ${{ matrix.platform }} (${{ matrix.python-version }})
