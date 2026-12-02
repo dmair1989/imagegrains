@@ -24,7 +24,8 @@ dependencies = [
     "scanpy >= 1.9.0",
     "jupyterlab >= 4.0.0",
     "opentsne",
-    "leidenalg"
+    "leidenalg",
+    "pytest"
 ]
 
 [tool.hatch.version]
