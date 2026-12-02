@@ -23,16 +23,21 @@ def check_labels(labels, tar_dir='', lbl_str='_mask', mask_format='tif'):
     This function checks if the labels are in the correct format. If not, it renames the labels to the correct format.
     The labels are renamed to the format: <image_ID><lbl_str>.<mask_format>
     
-    Parameters:
-    ------------
-    labels (list) - List of paths to the labels
-    tar_dir (str(optional, default '')) - Target directory to save the renamed labels. If not specified, the labels are saved in the same directory as the original labels.
-    lbl_str (str(optional, default '_mask')) - String to be added to the image ID to form the label ID
-    mask_format (str(optional, default 'tif')) - Image format of the labels
+    Parameters
+    ----------
+    labels : list of str
+        Paths to label images.
+    tar_dir : str, optional
+        Output directory. Defaults to the current working directory.
+    lbl_str : str, optional
+        Suffix added to each output stem; defaults to ``'_mask'``.
+    mask_format : str, optional
+        Output extension without the dot; defaults to ``'tif'``.
 
-    Returns:
-    ------------
-    track_l (list) - List of image IDs for which the labels were renamed
+    Returns
+    -------
+    list of str
+        Image IDs for which the labels were renamed.
     
     """
 
@@ -62,15 +67,17 @@ def check_im_label_pairs(img_list, lbl_list):
     """
     This function checks if the images and labels are paired correctly. If not, it returns a list of images for which the labels are missing.	
 
-    Parameters:
-    ------------
-    img_list (list) - List of paths to the images
-    lbl_list (list) - List of paths to the labels
-    
-    Returns:
-    ------------
-    error_list (list) - List of paths to the images for which the labels are missing
+    Parameters
+    ----------
+    img_list : list of str
+        Image paths.
+    lbl_list : list of str
+        Label paths. A label matches when its path contains the image stem.
 
+    Returns
+    -------
+    list of str
+        Image paths for which no label matched.
     """
 
     error_list = []
@@ -110,23 +117,55 @@ def custom_train(image_path,
     """
     This function trains a model on the images and labels in the specified directory. The images and labels should be in the same directory. The labels should be in the format: <image_ID>_mask.<mask_format>
     
-    Parameters:
-    ------------
-    image_path (str, Path) - Path to the directory containing the images and labels
-    pretrained_model (str(optional, default None)) - Path to the pretrained model. If not specified, the model is trained from scratch.
-    datstring (str(optional, default None)) - String to be added to the model name. 
-    return_model (bool(optional, default False)) - If True, the model is returned
-    model_name (str(optional, default None)) - Name of the model.
-    label_check (bool(optional, default True)) - If True, the labels are checked for the correct format and the images and labels are checked for correct pairing. If the labels are not in the correct format, they are renamed to the correct format. If the images and labels are not paired correctly, a list of images for which the labels are missing is returned.
-    use_bfloat16 (bool(optional, default True)) - If True, the model is trained using float16, which is faster but limits the number of objects to <65,535 per mask. Set to False for using float32, which allows for more objects but is slower.
+    Parameters
+    ----------
+    image_path : str or Path
+        Dataset directory; may contain train and test subdirectories.
+    pretrained_model : str, optional
+        Model path or legacy built-in model name.
+    datstring : str, optional
+        Naming suffix used by the legacy Cellpose branch.
+    lr : float, optional
+        Learning rate; defaults to 0.2.
+    nepochs : int, optional
+        Number of training epochs; defaults to 1000.
+    chan1, chan2 : int, optional
+        Legacy Cellpose channel indices; each defaults to 0.
+    gpu : bool, optional
+        Request GPU execution; defaults to True.
+    batch_size : int, optional
+        Training batch size; defaults to 8.
+    use_bfloat16 : bool, optional
+        Request bfloat16 for Cellpose versions above 3.
+    mask_filter : str, optional
+        Mask filename filter; defaults to ``'_mask'``.
+    rescale : bool, optional
+        Forwarded to training; defaults to False.
+    save_each : bool, optional
+        Save intermediate models; defaults to False.
+    return_model : bool, optional
+        Return the model when True; defaults to False.
+    save_every : int, optional
+        Intermediate-save interval; defaults to 100.
+    model_name : str, optional
+        Model name; defaults to ``'new_model'``.
+    label_check : bool, optional
+        Check label naming and pairing before training; defaults to True.
+    cp_version : int, optional
+        Cellpose major version used to select the model initialization path.
 
     more parameters:
     https://cellpose.readthedocs.io/en/latest/api.html#cellpose.models.CellposeModel.train 
 
-    Returns:
-    ------------
-    model (CellposeModel, optional) - Trained model
-    
+    Returns
+    -------
+    CellposeModel or None
+        The model if ``return_model`` is True; otherwise None.
+
+    Notes
+    -----
+    Label-check results are not returned. A keyboard interruption during
+    training is reported before the optional model return.
     """
 
     _, _ = io.logger_setup()
@@ -211,9 +250,46 @@ def predict_single_image(image_path,
                          tar_dir='',
                          model_id='',
                          cp_version=__cp_version__):
-    '''
-    Segment one or multiple images with a trained model.
-    '''
+    """
+    Segment one image or a list of images using a trained model.
+    
+    Parameters
+    ----------
+    image_path : str, Path, or list
+        Image path or list of image paths.
+    model : CellposeModel
+        Model used for inference.
+    channels : list, optional
+        Cellpose channels; defaults to ``[0, 0]``. Ignored for Cellpose > 3.
+    diameter, rescale : float, optional
+        Values forwarded to ``model.eval``.
+    min_size : int, optional
+        Minimum mask size passed to ``model.eval``; defaults to 15.
+    config : dict, optional
+        Additional ``model.eval`` arguments.
+    return_results : bool, optional
+        Return masks, flows, and styles; defaults to False.
+    mute : bool, optional
+        Suppress the success message; defaults to False.
+    save_masks : bool, optional
+        Write masks as TIFF files; defaults to True.
+    tar_dir : str or Path, optional
+        Output directory; defaults to a ``predictions`` directory beside
+        the first input image.
+    model_id : str, optional
+        Identifier included in output filenames.
+    cp_version : int, optional
+        Cellpose major version.
+    
+    Returns
+    -------
+    tuple or None
+        ``(masks, flows, styles)`` when requested; otherwise None.
+    
+    Notes
+    -----
+    If both saving and returning are disabled, mask saving is enabled.
+    """
 
     if not isinstance(image_path, list):
         image_path = [str(Path(image_path).as_posix())]
@@ -304,40 +380,41 @@ def predict_folder(image_path,
     If `return_results` is `True` respective lists of 1D arrays for predicted *masks*, *flows* and *styles* 
     from `CellposeModel.eval()` are returned (see https://cellpose.readthedocs.io/en/latest/api.html#id5).
 
-    Parameters:
-    ------------
-    image_path (str, Path) - Input directory 
-    model (obj) - Trained model from 'models.CellposeModel' class. 
-        Use either `models.CellposeModel(model_type='')` for built-in cellpose models or 
-        `models.CellposeModel(pretrained_model='') for custom models.
-        See https://cellpose.readthedocs.io/en/latest/models.html for more details
-    image_format (str(optional, default 'jpg')) - Image format of the images in `image_path`
-    filter_str (str(optional, default '')) - A string used to filter the images in `image_path`
-    config (dict(optional, default None)) - dictionary of advanced parameters to be handed down to `CellposeModel.eval()` where keys are parameters and values are parameter values.
-    tar_dir (str(optional, default '')) - The directory to save the predicted masks to.
-    save_masks (bool(optional, default True)) - flag for saving predicted mask as `.tif` files in `tar_dir`
-    mute (bool (optional, default=False)) - flag for muting console output
-    model_id (str (optional, default = '')) - optional model name that will be written into output file names
-    use_bfloat16 (bool (optional, default=True)) - If True, the model is trained using float16 precision, which limits the number of objects to <65,535 per mask. Set to True for faster training.
+    Parameters
+    ----------
+    image_path : str or Path
+        Directory containing images.
+    model : CellposeModel
+        Model used for inference.
+    image_format : str, optional
+        Input extension without the dot; defaults to ``'jpg'``.
+    filter_str : str, optional
+        Filename substring filter.
+    channels, diameter, min_size, rescale, config
+        Inference options passed to ``predict_single_image``.
+    tar_dir : str or Path, optional
+        Mask output directory.
+    save_masks : bool, optional
+        Write masks; defaults to True.
+    return_results : bool, optional
+        Return collected results; defaults to True.
+    mute : bool, optional
+        Suppress selected messages; defaults to False.
+    model_id : str, optional
+        Identifier included in output filenames.
+    cp_version : int, optional
+        Accepted for compatibility; not forwarded by this function.
 
-    Parameters that can be handed down explicitly to `CellposeModel.eval()`, 
-    see https://cellpose.readthedocs.io/en/latest/api.html#id25 :
-
-    channels (list (optional, default [0,0]))
-    diameter (float (optional, default None))
-    rescale (float (optional, default None))
-    min_size (int (optional, default 15))      
-    
     Returns
-    ------------
-    mask_l (list of 2D array lists (optional, default = [])) - labelled image, where 0=no masks; 1,2,…=mask labels
-    flow_l (list of 2D array lists (optional, default = [])) - flows[k][0] = XY flow in HSV 0-255 flows[k][1] = XY flows at each pixel 
-        flows[k][2] = cell probability (if > cellprob_threshold, pixel used for dynamics) 
-        flows[k][3] = final pixel locations after Euler integration
-    styles_l (list of 1D arrays of length 64 (optional, default = [])) - style vector summarizing each image, also used to estimate size of objects in image
-    id_list (list of strings (optional, default = [])) - Name tags for input images
-    img_l (list 2D array lists (optional, default = [])) - Input images
+    -------
+    tuple of lists
+        Masks, flows, styles, image stems, and image paths, respectively.
+        When ``return_results`` is False, all five lists are empty.
 
+    Notes
+    -----
+    Names containing flow, mask, pred, or composite markers are skipped
+    for inference, but remain in the returned stem and path lists.
     """
 
     image_path = str(Path(image_path).as_posix()
@@ -405,29 +482,42 @@ def predict_dataset(image_path,
                     use_gpu=True,
                     cp_version=__cp_version__):
     """
-    Wrapper for helper.prediction.predict_folder() for a dataset that is organised in subfolders (e.g., in directories named `train`,`test`)
-
-    Parameters:
-    ------------
-    do_subfolders (bool (optional, default=False)) - flag to look for files in subfolders
-    return_results (bool(optional, default False)) - flag for returning predicted masks, flows and styles
-
-    all others are the same as helper.prediction.predict_folder()
-
-    Returns
-    ------------
-    mask_ll (list of 2D array lists (optional, default = [])) - labelled image, where 0=no masks; 1,2,…=mask labels
-
-    flow_ll (list of 2D array lists (optional, default = [])) - flows[k][0] = XY flow in HSV 0-255 flows[k][1] = XY flows at each pixel 
-        flows[k][2] = cell probability (if > cellprob_threshold, pixel used for dynamics) 
-        flows[k][3] = final pixel locations after Euler integration
-
-    styles_ll (list of 1D arrays of length 64 (optional, default = [])) - style vector summarizing each image, also used to estimate size of objects in image
+    Run folder prediction over a dataset, optionally including subfolders.
     
-    list_of_id_lists (list of strings (optional, default = [])) - Name tags for input images
-
-    img_ll (list 2D array lists (optional, default = [])) - Input images
-
+    Parameters
+    ----------
+    image_path : str or Path
+        Dataset directory.
+    model : CellposeModel, str, or Path
+        Model instance or pretrained model path.
+    image_format : str, optional
+        Image extension without the dot; defaults to ``'jpg'``.
+    channels, diameter, min_size, rescale, config
+        Inference options passed to ``predict_folder``.
+    tar_dir : str or Path, optional
+        Mask output directory.
+    return_results : bool, optional
+        Collect predictions; defaults to False.
+    save_masks : bool, optional
+        Write masks; defaults to True.
+    mute : bool, optional
+        Suppress selected messages; defaults to False.
+    use_bfloat16 : bool, optional
+        Use bfloat16 when loading a Cellpose > 3 model.
+    do_subfolders : bool, optional
+        Process dataset subfolders; defaults to False.
+    model_id : str, optional
+        Identifier included in output filenames.
+    use_gpu : bool, optional
+        Request GPU when loading a model path; defaults to True.
+    cp_version : int, optional
+        Cellpose major version used when loading a model.
+    
+    Returns
+    -------
+    tuple of lists or None
+        Collected masks, flows, styles, and image IDs. The lists are empty
+        when results are not requested. Returns None if model loading fails.
     """
 
     mask_ll, flow_ll, styles_ll, list_of_id_lists, = [], [], [], []
@@ -501,27 +591,41 @@ def batch_predict(model_dir,
                   do_subfolders=False,
                   cp_version=__cp_version__):
     """
-    Wrapper for helper.prediction.predict_dataset() that can do predictions on the same dataset for multiple models from a directory (`model_dir`).
-
-    Parameters:
-    ------------
-    dir_paths (list of str, Path) - list of images to segment 
-    model_dir (str, Path) - model directory 
-    use_GPU (bool (optional, default=True)) - GPU flag
-    configuration (dict or list of dicts (optional, default = None))
-        dictionary where `key` = paramter name and `val` = parameter value; can be varied for each cellpose model model in `model_dir`
-        currently handed down are:
-            channels (list (optional, default [0,0]))
-            diameter (float (optional, default None))
-            rescale (float (optional, default None))
-            min_size (int (optional, default 15))
-
-    all others are the same as helper.prediction.predict_dataset()
-
-    Returns
-    ------------
-    all_results (dict (optional, default = {})) - dict containing output from helper.prediction.predict_dataset().
+    Run prediction for each selected model and dataset directory.
     
+    Parameters
+    ----------
+    model_dir : str or Path
+        Model file or directory of models.
+    dir_paths : str, Path, or list
+        Dataset directory or list of dataset directories.
+    configuration : dict or list of dict, optional
+        Additional inference options, optionally varying by model.
+    image_format : str, optional
+        Image extension; defaults to ``'jpg'``.
+    use_bfloat16, use_GPU : bool, optional
+        Model-loading precision and GPU options; both default to True.
+    channels, diameter, min_size, rescale
+        Inference options passed to ``predict_dataset``.
+    tar_dir : str or Path, optional
+        Mask output directory.
+    return_results : bool, optional
+        Collect predictions; defaults to False.
+    save_masks : bool, optional
+        Write masks; defaults to True.
+    mute : bool, optional
+        Suppress selected messages; defaults to False.
+    do_subfolders : bool, optional
+        Process dataset subfolders; defaults to False.
+    cp_version : int, optional
+        Cellpose major version.
+    
+    Returns
+    -------
+    dict
+        When results are requested, maps ``'<model_id>_<dataset_index>'``
+        to dictionaries containing ``masks``, ``flows``, ``styles``, and
+        ``id``. Otherwise returns an empty dictionary.
     """
 
     model_dir = str(Path(model_dir).as_posix())
@@ -609,20 +713,29 @@ def models_from_zoo(model_dir,
                     cp_version=__cp_version__,
                     use_bfloat16=True):
     """
-    Loads pre-trained cellpose model(s) from a folder.
-
-    Parameters:
-    ------------
-    model_dir (str, Path) - model directory 
-    use_GPU (bool (optional, default=True)) - GPU flag
-    cp_version (int (optional, default=__cp_version__)) - Cellpose version
-    use_bfloat16 (bool (optional, default=True)) - BFloat16 flag
-
+    Find model paths and derive their identifiers.
+    
+    Parameters
+    ----------
+    model_dir : str or Path
+        Directory to search. Cellpose > 3 selects names containing
+        ``cp_SAM``; older versions select names containing a dot.
+    use_GPU : bool, optional
+        Request GPU when testing the first model; defaults to True.
+    cp_version : int, optional
+        Cellpose major version.
+    use_bfloat16 : bool, optional
+        Precision option when testing a Cellpose > 3 model.
+    
     Returns
-    ------------
-    model_list (list) - list of cellpose model paths
-    model_id_list (list) - list of cellpose model names
-
+    -------
+    tuple of lists
+        Model paths and their filename stems.
+    
+    Notes
+    -----
+    The function attempts to load the first match and prints a message if
+    that attempt fails; it still returns the discovered paths.
     """
 
     if cp_version > 3:
@@ -660,8 +773,37 @@ def combine_preds(preds_small,
                   stack_3D=False,
                   file_name=''):
     """
-    Combines predictions from two models (small and large) into one mask.
-
+    Dispatch small- and large-grain predictions to 2D or 3D combination.
+    
+    Parameters
+    ----------
+    preds_small, preds_large
+        Prediction paths for 2D, or mask stacks for 3D.
+    imgs
+        Image paths for 2D; also used to detect an ndarray stack.
+    tar_dir : str, optional
+        Output directory.
+    model_id : str, optional
+        Identifier included in output filenames.
+    filters : dict, optional
+        Grain filters forwarded to the combination function.
+    threshold : float, optional
+        Size threshold forwarded to the combination function.
+    mute : bool, optional
+        Suppress selected messages; defaults to True.
+    do_composites : bool, optional
+        Write 2D overlays; defaults to True.
+    remove_intersecting : bool, optional
+        Remove intersecting small predictions; defaults to False.
+    stack_3D : bool, optional
+        Select 3D combination; defaults to False.
+    file_name : str, optional
+        Output stem for 3D combination.
+    
+    Returns
+    -------
+    None
+        Combined predictions are written to disk.
     """
 
     if tar_dir != '':
@@ -708,7 +850,34 @@ def combine_3D(preds_small,
                remove_intersecting=False,
                file_name=''):
     """
-    Combines predictions from two models (small and large) into one mask in 3D.
+    Combine two prediction stacks and write a TIFF stack.
+    
+    Parameters
+    ----------
+    preds_small, preds_large : numpy.ndarray
+        Corresponding small- and large-grain mask stacks.
+    tar_dir : str, optional
+        Output directory; defaults to ``predictions`` in the current directory.
+    model_id : str, optional
+        Identifier included in the output filename.
+    filters : dict, optional
+        Grain filters.
+    threshold : float, optional
+        Size threshold used when filtering each slice.
+    mute : bool, optional
+        Suppress selected messages; defaults to True.
+    remove_intersecting : bool, optional
+        Remove small-grain labels that intersect large predictions.
+    file_name : str, optional
+        Output stem; defaults to ``'Stack_3D'``.
+    
+    Returns
+    -------
+    None
+    
+    Notes
+    -----
+    Large predictions take priority where masks overlap.
     """
 
     if type(preds_small) != np.ndarray:
@@ -802,7 +971,37 @@ def combine_2D(preds_small,
                do_composites=True,
                remove_intersecting=False):
     """
-    Combines predictions from two models (small and large diameters) into one mask in 2D.
+    Combine paired 2D prediction files and write TIFF masks.
+    
+    Parameters
+    ----------
+    preds_small, preds_large : iterable
+        Paths to corresponding small- and large-grain masks.
+    imgs : iterable
+        Corresponding image paths used for naming and optional overlays.
+    tar_dir : str, optional
+        Output directory; defaults to ``predictions`` beside each image.
+    model_id : str, optional
+        Identifier included in output filenames.
+    filters : dict, optional
+        Grain filters applied before size filtering.
+    threshold : float, optional
+        Grain-size threshold; defaults to 150.
+    mute : bool, optional
+        Suppress selected messages; defaults to True.
+    do_composites : bool, optional
+        Write overlays; defaults to True.
+    remove_intersecting : bool, optional
+        Remove small-grain labels that intersect large predictions.
+    
+    Returns
+    -------
+    None
+    
+    Notes
+    -----
+    Inputs are paired with ``zip``; large predictions take priority where
+    masks overlap.
     """
 
     for p_1, p_2, img in tqdm(zip(preds_small, preds_large, imgs),
@@ -870,11 +1069,13 @@ def eval_image(y_true,
     """
     Evaluates a single image. Uses cellpose.metrics (https://cellpose.readthedocs.io/en/latest/api.html#module-cellpose.metrics).
     
-    Parameters:
-    ------------
-    y_true (array) - ground truth mask
-    y_pred (array) - predicted mask
-    thresholds (list (optional, default=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9])) - Thresholds to evaluate at
+    Parameters
+    ----------
+    y_true, y_pred : array
+        Ground-truth and predicted masks.
+    thresholds : list of float, optional
+        IoU thresholds for Cellpose average-precision evaluation.
+        Defaults to [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9].
     
     Returns
     ------------
@@ -914,25 +1115,37 @@ def eval_set(imgs,
              return_test_idx=False,
              mute=True):
     """
-    Evaluates a set of images with eval_image. Saves results to a pkl file.
-
-    Parameters:
-    ------------
-    imgs (list) - List of images paths
-    lbls (list) - List of labels paths
-    preds (list) - List of predictions paths
-    data_id (str (optional, default='')) - ID for the dataset
-    tar_dir (str (optional, default='')) - Directory to save results to
-    thresholds (list (optional, default=[0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9])) - Thresholds to evaluate at
-    filters (dict (optional, default={'edge':[False,.05],'px_cutoff':[False,10]})) - Dictionary of filters to apply to labels and predictions
-    filter_props (list (optional, default=['label','area','centroid','major_axis_length','minor_axis_length'])) - Properties to filter on
-    save_results (bool (optional, default=True)) - Flag whether to save results to a pkl file
-    return_results (bool (optional, default=True)) - Flag whether to return results
-
+    Evaluate corresponding image, label, and prediction files.
+    
+    Parameters
+    ----------
+    imgs, lbls, preds : list
+        Corresponding image, ground-truth mask, and prediction paths.
+    data_id : str, optional
+        Identifier included in the output filename.
+    tar_dir : str or Path, optional
+        Directory for the evaluation pickle.
+    thresholds : list of float, optional
+        IoU thresholds passed to ``eval_image``.
+    filters : dict, optional
+        Grain-filter configuration.
+    filter_props : list of str, optional
+        Region properties used for filtering.
+    save_results : bool, optional
+        Save a pickle; defaults to True.
+    return_results : bool, optional
+        Return the result dictionary; defaults to True.
+    return_test_idx : bool, optional
+        Accepted but currently unused.
+    mute : bool, optional
+        Suppress selected empty-mask messages; defaults to True.
+    
     Returns
-    ------------
-    eval_results (dict) - Dictionary of evaluation results
-
+    -------
+    dict or None
+        If requested, maps input indices to dictionaries containing
+        ``id``, ``img``, ``ap``, ``iout``, ``tp``, ``fp``, and ``fn``.
+        Otherwise returns None.
     """
     eval_results = {}
 
@@ -1009,8 +1222,33 @@ def eval_wrapper(pred_list,
                  m_string='_mask',
                  dataset='',
                  out_path=''):
-    """ 
-    Wrapper for eval_set to evaluate multiple predictions on the same dataset
+    """
+    Evaluate multiple prediction sets against the supplied image paths.
+    
+    Parameters
+    ----------
+    pred_list : list
+        Prediction-path lists, one per run.
+    imgs : list
+        Image paths used for matching and passed as evaluation labels.
+    filterstrings, taglist : list of str
+        Prediction matching strings and output tags, one per run.
+    filters : dict, optional
+        Filters passed to ``eval_set``.
+    save_results : bool, optional
+        Save evaluation pickles; defaults to True.
+    m_string : str, optional
+        Image-name split marker; defaults to ``'_mask'``.
+    dataset : str, optional
+        Dataset identifier included in output names.
+    out_path : str, optional
+        Prefix included in evaluation identifiers.
+    
+    Returns
+    -------
+    tuple of lists
+        Evaluation dictionaries, test-index lists, and matched prediction
+        lists, respectively.
     """
     res_list, tt_list, preds_fil_sort_list = [], [], []
 
@@ -1034,19 +1272,23 @@ def eval_wrapper(pred_list,
 
 
 def map_preds_to_imgs(preds, imgs, p_string='', m_string=''):
-    """ 
-    Match predictions to images/labels based on the file name.
-
-    Parameters:
-    ------------
-    preds (list) - List of predictions paths
-    imgs (list) - List of images paths
-    p_string (str (optional, default='')) - String to split the prediction file name
-    m_string (str (optional, default='')) - String to split the image file name
-
+    """
+    Match prediction paths to image paths by filename stem.
+    
+    Parameters
+    ----------
+    preds, imgs : list
+        Prediction and image paths.
+    p_string, m_string : str, optional
+        If provided, split the prediction or image stem at this marker
+        before comparing.
+    
     Returns
-    ------------
-    new_preds (list) - List of matched predictions paths
+    -------
+    list
+        Matching prediction paths in image iteration order. Unmatched
+        images contribute nothing; multiple matches can contribute more
+        than one path.
     """
 
     new_preds = []
@@ -1073,13 +1315,15 @@ def find_test_idxs(lbls):
     """
     Find the indices of the test images in the list of labels.
 
-    Parameters:
-    ------------
-    lbls (list) - List of labels paths
-    
-    Return
-    ------------
-    test_idxs (list) - List of indices of the test images
+    Parameters
+    ----------
+    lbls : list of str
+        Label paths.
+
+    Returns
+    -------
+    list of int
+        Indices of matching paths.
     """
 
     test_idxs = []
@@ -1093,7 +1337,19 @@ def find_test_idxs(lbls):
 
 def map_res_to_imgs(eval_results, imgs):
     """
-    Match results to images based on the file name.
+    Match evaluation results to image stems.
+    
+    Parameters
+    ----------
+    eval_results : dict
+        Integer-keyed evaluation records containing an ``'id'`` field.
+    imgs : list
+        Image paths.
+    
+    Returns
+    -------
+    dict
+        Matching evaluation records keyed by their index in ``imgs``.
     """
 
     new_res = {}
@@ -1112,17 +1368,27 @@ def get_stats_for_res(preds,
                       test_idxs=None,
                       return_prec_recall=False):
     """
-    Get average precision stats.
-
-    Parameters:
-    ------------
-    preds (list) - List of predictions paths
-    eval_results (dict) - Dictionary of evaluation results
-    test_idxs (list (optional, default=None)) - Indices of images in test split
-
+    Summarize prediction counts and average-precision statistics.
+    
+    Parameters
+    ----------
+    preds : list
+        Prediction mask paths.
+    eval_results : dict
+        Integer-keyed evaluation records.
+    test_idxs : list, optional
+        When nonempty, its length determines the initial test partition;
+        remaining entries form the train partition.
+    return_prec_recall : bool, optional
+        Also return aggregate test precision and recall; defaults to False.
+    
     Returns
-    ------------
-    res_stats (list) - List of average precision stats
+    -------
+    list or tuple
+        The statistics list contains prediction count, mean AP50, AP50
+        standard deviation, mean AP50–90, and its standard deviation,
+        first for the test partition and then for the train partition.
+        If requested, returns ``(statistics, [precision, recall])``.
     """
 
     tpreds, taps50, tamaps, t_tp, t_fp, t_fn = [], [], [], [], [], []
@@ -1191,7 +1457,27 @@ def get_stats_for_run(pred_list,
                       labels,
                       test_idxs_list=None):
     """
-    Use to define.
+    Build a statistics table for multiple prediction runs.
+    
+    Parameters
+    ----------
+    pred_list : list
+        Prediction-path lists, one per run.
+    res_list : list
+        Evaluation dictionaries, one per run.
+    titles : list of str
+        Model names for the table.
+    p_string_list : list of str
+        Prediction filename split markers, one per run.
+    labels : list
+        Label paths used to order predictions.
+    test_idxs_list : list, optional
+        Test-index lists, one per run.
+    
+    Returns
+    -------
+    pandas.DataFrame
+        One row per run with model name, prediction counts, and AP statistics.
     """
 
     cols = [
@@ -1226,7 +1512,34 @@ def get_style_vectors(do_inference=True,
                       cp_version=__cp_version__,
                       use_bfloat16=True):
     """
-    Use to define.
+    Extract style vectors by inference or load previously saved vectors.
+    
+    Parameters
+    ----------
+    do_inference : bool, optional
+        Run inference when True; otherwise load a pickle.
+    tar_dir : str, optional
+        Directory for the inference result pickle.
+    model : str, optional
+        Model path or ``'default'``.
+    use_gpu : bool, optional
+        Request GPU when loading the model; defaults to True.
+    im_paths : list, optional
+        Image directories to process.
+    mute : bool, optional
+        Accepted but currently unused.
+    res_file : str or Path, optional
+        Pickle to load when inference is disabled.
+    cp_version : int, optional
+        Cellpose major version.
+    use_bfloat16 : bool, optional
+        Model precision option for Cellpose > 3.
+    
+    Returns
+    -------
+    tuple of lists
+        Train styles, train names, train paths, test styles, test names,
+        and test paths. Inference also writes ``res_tSNE.pkl``.
     """
 
     if model == 'default':
@@ -1322,15 +1635,24 @@ def get_style_vectors(do_inference=True,
 
 def keep_tif_crs(imgs, preds, mute=True):
     """
-    Keep the coordinate reference system (CRS) of the original image when saving the predictions.
-    This is done by copying the tfw file and the georeference from the original image to the prediction.
-    
-    Parameters:
-    ------------
-    imgs (list) - List of images paths
-    preds (list) - List of predictions paths
-    mute (bool (optional, default=True)) - Flag for muting console output
-    
+    Copy TIFF georeferencing from images to corresponding predictions.
+
+    Parameters
+    ----------
+    imgs, preds : list
+        List of image and prediction paths.
+    mute : bool, optional
+        Suppress warnings; defaults to True.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    Requires GDAL. For each pair, copies the ``.tfw`` file and then
+    updates the prediction's projection and geotransform. Missing GDAL or
+    georeferencing errors are reported only when ``mute`` is False.
     """
 
     try:

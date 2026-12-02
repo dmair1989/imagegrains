@@ -35,30 +35,41 @@ def batch_grainsize(data_dir,
                     save_results=True,
                     do_subfolders=False,
                     resampled=False):
-    """ Measures grainsizes in a dataset; can contain subfolders `train`,`test`. If do_subfolders is True, the function will also measure grainsizes in any subfolders of data_dir. 
-
+    """
+    Measure grains in mask files across a dataset.
+    
     Parameters
     ----------
-    data_dir (str, Path) - path to the dataset
-    mask_format (str (optional, default ='tif')) - format of the mask images
-    mask_str (str (optional, default ='')) - string that is contained in the mask images; e.g., '_mask' for labels, '_pred' for predictions
-    tar_dir (str, Path (optional, default ='')) - path to the target directory to store grain size data
-    filters (dict (optional, default =None)) - dictionary of filters to apply to the grains
-    mute (bool (optional, default =False)) - mute the output
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-    calculate_IRs (bool (optional, default = True)) - whether to calculate isoperimetric ratios
-    properties (list (optional, default =['label','area', 'area_convex','perimeter_crofton','orientation','minor_axis_length','major_axis_length','solidity','eccentricity','centroid','local_centroid','bbox'])) - list of properties to be extracted from the masks
-    fit_method (str (optional, default ='')) - method to fit the grain outlines. Options are,'convex_hull','mask_outline'. If fit_method is not specified, ellipsoidal fit will be used. ! Please note that using 'convex_hull' or 'mask_outline' will be slow.
-    return_results (bool (optional, default =False)) - return the results as a list of pandas dataframes
-    save_results (bool (optional, default =True)) - save the results as csv files
-    do_subfolders (bool (optional, default =False)) - if True, the function will also measure grainsizes in any subfolders of data_dir
-    resampled (bool (optional, default =False)) - if True, the function assumes that the masks have been resampled already and saves the results to the data_dir instead of data_dir/predictions
-
-    Returns     
+    data_dir : str or Path
+        Dataset directory.
+    mask_format, mask_str : str
+        Mask extension and filename filter.
+    tar_dir : str or Path
+        Output directory; an empty value uses each dataset directory.
+    filters : dict or None
+        Grain-filter configuration.
+    mute : bool
+        Suppress selected messages.
+    outline_threshold : float
+        Angular tolerance in degrees for outline fitting.
+    calculate_IRs : bool
+        Calculate isoperimetric ratios.
+    properties : list of str
+        Region properties to measure.
+    fit_method : str
+        Optional ``'convex_hull'`` or ``'mask_outline'`` fit.
+    return_results, save_results : bool
+        Collect results in memory and write CSV files, respectively.
+    do_subfolders : bool
+        Include additional subdirectories.
+    resampled : bool
+        Use the resampled output location.
+    
+    Returns
     -------
-    res_grains_l (list) - list of pandas dataframes containing the results
-    res_props_l (list) - list of dictionaries containing the results
-    ids_l (list) - list of file_ids
+    tuple of lists
+        DataFrames, region-property lists, and mask IDs. All lists are
+        empty when ``return_results`` is False.
     """
 
     res_grains_l, res_props_l, ids_l = [], [], []
@@ -123,31 +134,49 @@ def grains_in_dataset(inp_list=None,
                       set_id=None,
                       resampled=False):
     """
-    Measures grainsizes in a dataset.
-
+    Measure grains in selected mask files.
+    
     Parameters
     ----------
-    data_dir (str, Path) - path to the dataset
-    mask_format (str (optional, default ='tif')) - format of the mask images
-    mask_str (str (optional, default ='')) - string that is contained in the mask images
-    tar_dir (str, Path (optional, default ='')) - path to the target directory
-    filters (dict (optional, default =None)) - dictionary of filters to apply to the grains
-    mute (bool (optional, default =False)) - mute the output
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-    calculate_IRs (bool (optional, default = True)) - whether to calculate isoperimetric ratios
-    properties (list (optional, default =['label','area', 'area_convex','perimeter_crofton','orientation','minor_axis_length','major_axis_length','solidity','eccentricity','centroid','local_centroid','bbox'])) - list of properties to be extracted from the masks
-    fit_method (str (optional, default ='')) - method to fit the grain outlines. Options are'convex_hull','mask_outline'.
-    return_results (bool (optional, default =False)) - return the results as a list of pandas dataframes
-    save_results (bool (optional, default =True)) - save the results as csv files
-    image_res (list (optional, default =None)) - list of image resolutions in µm/pixel
-    set_id (str (optional, default =None)) - ID of the dataset
-    resampled (bool (optional, default =False)) - if True, the function assumes that the masks have been resampled already and saves the results to the data_dir instead of data_dir/predictions
+    inp_list : list or None
+        Explicit mask paths; otherwise search ``data_dir``.
+    data_dir : str or Path
+        Directory searched for masks and used for default output paths.
+    mask_format, mask_str : str
+        Mask extension and filename filter.
+    tar_dir : str or Path
+        Optional CSV output directory.
+    filters : dict or None
+        Grain-filter configuration.
+    mute : bool
+        Suppress selected messages.
+    outline_threshold : float
+        Angular tolerance in degrees for outline fitting.
+    calculate_IRs : bool
+        Calculate isoperimetric ratios.
+    properties : list of str
+        Region properties to measure.
+    fit_method : str
+        Optional ``'convex_hull'`` or ``'mask_outline'`` fit.
+    return_results, save_results : bool
+        Collect results and write CSV files, respectively.
+    image_res : list or None
+        Per-file resolution values passed to ``grains_from_masks``.
+    set_id : str or None
+        Progress-display identifier.
+    resampled : bool
+        Write default outputs directly under ``data_dir``.
     
     Returns
     -------
-    res_grains (list) - list of pandas dataframes containing the results
-    res_props (list) - list of dictionaries containing the results
-    ids (list) - list of file_ids
+    tuple of lists
+        DataFrames, region-property lists, and mask stems. Lists are
+        empty when ``return_results`` is False.
+    
+    Notes
+    -----
+    Files whose stems lack ``pred``, ``preds``, ``mask``, or ``masks``
+    are skipped.
     """
 
     if not inp_list:
@@ -233,24 +262,34 @@ def grains_from_masks(masks,
                           'solidity', 'eccentricity'
                       ]):
     """
-    Measures grainsizes in single image dataset.
+    Measure region properties and optional fitted axes for one mask.
     
     Parameters
     ----------
-    masks (numpy array) - numpy array containing the masks
-    filters (dict (optional, default =None)) - dictionary of filters to apply to the grains
-    mute (bool (optional, default =False)) - mute the output
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-    fit_method (str (optional, default ='')) - method to fit the grain outlines. Options are'convex_hull','mask_outline'. 
-    image_res (list (optional, default =None)) - list of image resolutions in µm/pixel
-    file_id (str (optional, default ='')) - ID of the image
-    calculate_IRs (bool (optional, default = True)) - whether to calculate isoperimetric ratios
-    properties (list (optional, default =['label','area', 'area_convex','perimeter_crofton','orientation','minor_axis_length','major_axis_length','solidity','eccentricity','centroid','local_centroid','bbox'])) - list of properties to be extracted from the masks
+    masks : numpy.ndarray
+        Labeled mask image.
+    filters : dict or None
+        Grain-filter configuration.
+    mute : bool
+        Suppress selected messages.
+    outline_threshold : float
+        Angular tolerance in degrees for outline fitting.
+    fit_method : str
+        Optional ``'convex_hull'`` or ``'mask_outline'`` fit.
+    image_res : float or None
+        Resolution multiplier used for scaled axis columns.
+    file_id : str
+        Identifier used in messages.
+    calculate_IRs : bool
+        Add isoperimetric ratios.
+    properties : list of str
+        Region properties to measure.
     
     Returns
     -------
-    props_df (pandas dataframe) - pandas dataframe containing the results
-    props (list) - list of dictionaries containing the results
+    tuple
+        Grain-property DataFrame and list of scikit-image region properties.
+    
     """
 
     _, num = label(masks, return_num=True)
@@ -342,23 +381,27 @@ def isoperimetric_ratios(res_grains,
                          return_IR=True,
                          return_IRn=False):
     """
-    Calculates the isoperimetric ratios (IR; Quick et al. 2019 (https://doi.org/10.1130/B35334.1); Szabó et al. 2015 (https://www.nature.com/articles/ncomms9366)),
-    and the normalized isoperimetric ratio (IRn) after Pokhrel et al. 2024 (https://doi.org/10.5194/esurf-12-515-2024)
-
+    Add isoperimetric ratios to a grain-property DataFrame.
+    
     Parameters
     ----------
-    res_grains (pandas dataframe) - pandas dataframe containing the grain results
-    perimeter (str (optional, default ='perimeter_crofton')) - perimeter approximation to use. Options are 'perimeter' and 'perimeter_crofton'. Has to be included in properties list in grainsizing step. 
-    return_IR (bool (optional, default =False)) - Save the isoperimetric ratio.
-    return_IRn (bool (optional, default =False)) - Save the normalized isoperimetric ratio.  
+    res_grains : pandas.DataFrame
+        Grain properties, including area and ellipse axes in pixels.
+    perimeter : str
+        Perimeter column; defaults to ``'perimeter_crofton'``. An empty
+        value selects an available perimeter column.
+    return_IR, return_IRn : bool
+        Add the ordinary and normalized ratios, respectively. Defaults
+        are True and False.
     
     Returns
     -------
-    res_grains (pandas dataframe) - pandas dataframe containing the updated grain results
-
+    pandas.DataFrame or None
+        The modified input DataFrame, or None if the perimeter is absent.
+    
     Notes
     -----
-    Normalized Isoperimetric Ratio (IRn) values might exceed 1 in some cases, e.g., for strongly elongated grains and for bad grain approximations despite such values being theoretically impossible (cf. Appendix 2 of Quick et al., 2019)
+    Normalized values can exceed one for some grain approximations.
     """
 
     if not perimeter:
@@ -405,24 +448,39 @@ def compile_ax_stats(grains,
                      ],
                      file_id=None):
     """
-    Compiles grain statistics from a list of grains.
-
+    Combine region properties with fitted-axis results.
+    
     Parameters
     ----------
-    grains (numpy array) - numpy array containing the grains
-    props (list (optional, default =None)) - list of dictionaries containing the results
-    fit_res (list (optional, default =None)) - list of results from the grain axes fit
-    fit_method (str (optional, default ='convex_hull')) - method to fit the grain outlines. Options are 'ellipse','convex_hull','mask_outline'. Default is 'ellipse'
-    padding_size (int (optional, default =2)) - padding size for the grain axes fit
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-    export_results (bool (optional, default =True)) - export the results to a pandas dataframe
-    mute (bool (optional, default =False)) - mute the output
-    properties (list (optional, default =['label','area', 'area_convex','perimeter_crofton','orientation','minor_axis_length','major_axis_length','solidity','eccentricity','centroid','local_centroid','bbox'])) - list of properties to be extracted from the masks
-
+    grains : numpy.ndarray
+        Labeled mask image.
+    props : list or None
+        Region properties; calculated from ``grains`` when absent.
+    fit_res : sequence or None
+        A-axis lengths, B-axis lengths, A-axis points, and B-axis points.
+    fit_method : str
+        Fit type; defaults to ``'convex_hull'``.
+    padding_size : int
+        Padding passed to an attempted fit.
+    outline_threshold : float
+        Angular tolerance in degrees.
+    export_results : bool
+        Request a property DataFrame; defaults to True.
+    mute : bool
+        Suppress selected fitting messages.
+    properties : list of str
+        Intended region-property selection.
+    file_id : str or None
+        Identifier used in fitting messages.
+    
     Returns
     -------
-    props_df (pandas dataframe) - pandas dataframe containing the results
-    props (list) - list of dictionaries containing the results
+    tuple
+        Region properties followed by the property DataFrame.
+    
+    Notes
+    -----
+    The function requires suitable fitted results for the selected method.
     """
 
     if not props:
@@ -474,19 +532,22 @@ def ell_stats(masks,
                   'bbox'
               ]):
     """
-    Compiles grain statistics from a list of masks.	
-
+    Extract region properties from a labeled mask.
+    
     Parameters
     ----------
-    masks (list) - list of masks
-    export_results (bool (optional, default =True)) - export the results to a pandas dataframe
-    properties (list (optional, default =['label','area', 'area_convex','perimeter_crofton','orientation','minor_axis_length','major_axis_length','solidity','eccentricity','centroid','local_centroid','bbox'])) - list of properties to be extracted from the masks
-
+    masks : numpy.ndarray
+        Labeled mask image.
+    export_results : bool
+        Also construct a DataFrame; defaults to True.
+    properties : list of str
+        Intended region-property selection.
+    
     Returns
     -------
-    props_df (pandas dataframe) - pandas dataframe containing the results
-    props (list) - list of dictionaries containing the results
-
+    list or tuple
+        Region properties alone, or region properties and a DataFrame
+        when export is requested.
     """
     props = regionprops(masks)
     if export_results == True:
@@ -506,30 +567,32 @@ def fit_grain_axes(props,
                    mute=False,
                    file_id=None):
     """
-    Fits the grain axes to the grain outlines. 
-
+    Fit axes to each region's convex hull or mask outline.
+    
     Parameters
     ----------
-    props (list) - list of dictionaries containing the results
-    method (str (optional, default ='convex_hull')) - method to fit the grain outlines. Options are 'ellipse','convex_hull','mask_outline'. Default is 'ellipse'
-    padding (bool (optional, default =True)) - pad the grain outlines
-    padding_size (int (optional, default =2)) - padding size for each region during the grain axes fit
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-    c_threshold (float (optional, default =.5)) - threshold for the b-axis detection during outline fitting
-    mute (bool (optional, default =False)) - mute the output
-
-
+    props : list
+        Scikit-image region-property objects.
+    method : str
+        ``'convex_hull'`` or ``'mask_outline'``; defaults to the former.
+    padding : bool
+        Pad each region before contour extraction.
+    padding_size : int
+        Border width in pixels.
+    outline_threshold : float
+        Initial angular tolerance in degrees for the B-axis.
+    c_threshold : float
+        Contour level passed to scikit-image.
+    mute : bool
+        Suppress selected messages.
+    file_id : str or None
+        Identifier used in messages.
+    
     Returns
     -------
-    a_list (list) - list of a-axis lengths
-    b_list (list) - list of b-axis lengths
-    a_coords (list) - list of local coordinates for the a-axis
-    b_coords (list) - list of local coordinates for the b-axis
-
-    Notes
-    -----
-    Fitting might produce bad results for small grains and for grains with few outline points.
-
+    tuple of lists
+        A-axis lengths, B-axis lengths, A-axis endpoint pairs, and
+        B-axis endpoint pairs.
     """
     a_list, a_coords, b_list, b_coords = [], [], [], []
     counter_l = 0
@@ -560,7 +623,19 @@ def fit_grain_axes(props,
 
 def image_padding(grain_img, padding_size=2):
     """
-    Pads the image with zeros.
+    Pad a grain image with a zero-valued border.
+    
+    Parameters
+    ----------
+    grain_img : numpy.ndarray
+        Image to pad.
+    padding_size : int
+        Border width on each side; defaults to 2.
+    
+    Returns
+    -------
+    numpy.ndarray
+        Padded integer image.
     """
 
     grain_img_pad = cv.copyMakeBorder(grain_img.astype(int), padding_size,
@@ -572,7 +647,19 @@ def image_padding(grain_img, padding_size=2):
 
 def contour_grain(grain_img, c_threshold=.5):
     """
-    Finds the contours of the grain image.
+    Extract contours from a grain image.
+    
+    Parameters
+    ----------
+    grain_img : numpy.ndarray
+        Grain image.
+    c_threshold : float
+        Contour level; defaults to 0.5.
+    
+    Returns
+    -------
+    list of numpy.ndarray
+        Contours returned by ``skimage.measure.find_contours``.
     """
 
     contours = find_contours(grain_img, c_threshold)
@@ -586,9 +673,33 @@ def get_axes(outline,
              _idx=0,
              mute=False,
              file_id=None):
-    """"
-    Fits the grain axes to the grain outline.
-    Takes outline as series of X,Y points.
+    """
+    Find an A-axis and an approximately perpendicular B-axis.
+    
+    Parameters
+    ----------
+    outline : list of numpy.ndarray
+        Contours; the first contour is used.
+    counter : int
+        Initial irregular-grain count.
+    outline_threshold : float
+        Initial angular tolerance in degrees.
+    _idx : int
+        Grain index used in messages.
+    mute : bool
+        Suppress irregular-grain messages.
+    file_id : str or None
+        Identifier used in messages.
+    
+    Returns
+    -------
+    tuple
+        A-axis length and endpoints, B-axis length and endpoints, and
+        the updated irregular-grain count.
+    
+    Notes
+    -----
+    The B-axis tolerance is increased when no qualifying pair is found.
     """
 
     a_ax, a_points = get_a_axis(outline)
@@ -612,9 +723,18 @@ def get_axes(outline,
 
 
 def get_a_axis(outline):
-    """"
-    Fits the a-axis to the grain outline.
-    Takes outline as series of X,Y points
+    """
+    Find the longest pairwise distance on the first contour.
+    
+    Parameters
+    ----------
+    outline : list of numpy.ndarray
+        Contours containing coordinate pairs.
+    
+    Returns
+    -------
+    tuple
+        Maximum distance and its two contour endpoints.
     """
 
     dist_matrix = distance.cdist(outline[0], outline[0],
@@ -628,7 +748,17 @@ def get_a_axis(outline):
 
 def orientation_to_azimuth(orientations):
     """
-    Converts orientations skimage.measure.regionprops to azimuth (or bearing) values, where the image y-axis equals north
+    Convert scikit-image region orientations to azimuths.
+    
+    Parameters
+    ----------
+    orientations : array-like
+        Region orientations in radians.
+    
+    Returns
+    -------
+    numpy.ndarray
+        Azimuths in degrees, calculated as ``(90 - degrees) % 360``.
     """
     orientations = np.asarray(orientations)
     angle_deg = np.degrees(orientations)
@@ -639,22 +769,22 @@ def orientation_to_azimuth(orientations):
 
 def iterate_b(outline, a_norm, outline_threshold=0.05):
     """
-    Fits the b-axis to the grain outline.
-    Takes outline as series of X,Y points.
-
+    Find the longest contour chord approximately perpendicular to an A-axis.
+    
     Parameters
     ----------
-    outline (list) - list of X,Y coordinates
-    a_norm (list) - normalized a-axis vector
-    outline_threshold (float (optional, default =.5)) - Angular tolerance threshold for b-axis detection during outline fitting in °.
-
+    outline : list of numpy.ndarray
+        Contours; the first contour is used.
+    a_norm : array-like
+        Normalized A-axis direction.
+    outline_threshold : float
+        Angular tolerance in degrees; defaults to 0.05.
+    
     Returns
     -------
-    b_ax (float) - length of the b-axis
-    b_points (list) - list of local coordinates for the b-axis
-
-    Note that this method is slow and will generate some randomness. 
-    Consider filtering small grains.
+    tuple
+        B-axis length and endpoint pair. Returns zero and an empty list
+        if no pair meets the angular criterion.
     """
 
     b_ax = 0
@@ -688,6 +818,32 @@ def batch_outline(labels,
                       'binary_mask', 'image_slice', 'image_masked',
                       'mask_outline'
                   ]):
+    """
+    Export grain elements for paired label and image files.
+    
+    Parameters
+    ----------
+    labels, imgs : iterable
+        Corresponding mask and image paths, paired using ``zip``.
+    tar_dir : str or Path
+        Output directory passed to ``export_grain_outline``.
+    prop_l : list or None
+        Optional region-property lists corresponding to the inputs.
+    padding : bool
+        Pad grain masks before contour extraction.
+    padding_size : int
+        Border width in pixels.
+    mute : bool
+        Suppress selected messages.
+    file_id : str
+        Accepted but replaced with each image's stem.
+    elements : list of str
+        Elements to export.
+    
+    Returns
+    -------
+    None
+    """
 
     for id_x, (lbl, img) in enumerate(zip(labels, imgs)):
         file_id = Path(img).stem
@@ -724,7 +880,41 @@ def export_grain_outline(masks,
                              'binary_mask', 'image_slice', 'image_masked',
                              'mask_outline'
                          ]):
-
+    """
+    Export per-grain masks, image crops, and outline coordinates.
+    
+    Parameters
+    ----------
+    masks : numpy.ndarray
+        Labeled mask image.
+    img : numpy.ndarray
+        Corresponding image; used to extract crops.
+    props : list or None
+        Region properties; computed from ``masks`` when absent.
+    method : str
+        ``'mask_outline'`` or ``'convex_hull'``.
+    tar_dir : str or Path
+        Parent output directory.
+    padding : bool
+        Pad masks before extracting contours.
+    padding_size : int
+        Border width in pixels.
+    mute : bool
+        Suppress selected messages.
+    file_id : str
+        Output identifier; a random identifier is generated when empty.
+    plot_summary : bool
+        Add grain overlays and contours to the current plot.
+    elements : list of str
+        Select from ``'binary_mask'``, ``'image_slice'``,
+        ``'image_masked'``, and ``'mask_outline'``.
+    
+    Returns
+    -------
+    None
+        Selected files are written under the identifier directory.
+    
+    """
     if not file_id:
         if mute == False:
             print('No ID given: Generating random ID...')
@@ -812,21 +1002,27 @@ def export_grain_outline(masks,
 
 def filter_grains(labels, properties, filters, mask, mute=True):
     """
-    Filters grains based on properties and masks.
-    Returns a dataframe with filtered grains.
-
+    Filter labeled grains by edge position and minor-axis length.
+    
     Parameters
     ----------
-    labels (array) - labelled image
-    properties (list) - list of properties to be extracted from the labeled image
-    filters (dict) - dictionary with filter settings
-    mask (array) - mask image
-    mute (bool (optional, default = True)) - mute print statements
-
-
+    labels : numpy.ndarray
+        Labeled image used to calculate properties.
+    properties : list of str
+        Region properties, including those required by enabled filters.
+    filters : dict
+        ``'edge'`` and ``'px_cutoff'`` entries, each containing an
+        enabled flag and threshold.
+    mask : numpy.ndarray
+        Mask modified in place to remove rejected labels.
+    mute : bool
+        Suppress selected messages; defaults to True.
+    
     Returns
     -------
-    filtered (dataframe) - dataframe with filtered grains
+    tuple or None
+        Filtered property DataFrame and modified mask; None for an
+        empty mask.
     """
 
     if not labels.any():
@@ -882,27 +1078,31 @@ def resample_masks(masks,
                    mute=False,
                    snapping=''):
     """
-    Resamples masks to a regular grid.
+    Keep grains sampled at grid, random, or center points.
 
     Parameters
     ----------
-    masks (array) - array of masks
-    filters (dict (optional, default = None)) - dictionary with filter settings
-    method (str (optional, default = 'wolman')) - method
-    grid_size (int (optional, default = None)) - grid size in px
-    edge_offset (float (optional, default = None)) - edge offset
-    n_rand (int (optional, default = 100)) - number of random samples
-    snapping (str (optional, default = '')) - Allows snapping to closes grain if resampling point is not on a grain. Use 'nearest_outline' to snap to the closest point on the nearest outline. 
+    masks : numpy.ndarray
+        Labeled mask image.
+    filters : dict or None
+        When supplied, its ``'edge'`` value determines the edge offset.
+    method : str
+        ``'wolman'``, ``'random'``, or ``'centerpoint'``.
+    grid_size : int or None
+        Grid spacing; defaults to approximately one-twelfth of the width.
+    edge_offset : float or None
+        Fractional edge offset when filters are absent.
+    n_rand : int
+        Number of random points; defaults to 100.
+    mute : bool
+        Suppress selected messages.
+    snapping : str
+        ``'nearest_outline'`` enables snapping for empty points.
 
     Returns
     -------
-    resampled (array) - array of resampled masks
-    
-    Methods
-    -------
-    wolman - resamples the masks to a regular grid
-    random - resamples the masks to a random grid
-    centerpoint - returns one grain in the image center
+    tuple
+        Resampled mask and the generated X and Y coordinates.
     """
 
     w, h = masks.shape[0], masks.shape[1]
@@ -1020,16 +1220,19 @@ def resample_masks(masks,
 
 def apply_length_cutoff(gsd, cutoff):
     """
-    Applies a length cutoff to the grain size distribution.
+    Remove grain-size values below a cutoff.
     
     Parameters
     ----------
-    gsd (array) - grain size distribution
-    cutoff (float) - cutoff value in microns
-
+    gsd : array-like
+        Grain-size values.
+    cutoff : float
+        Minimum retained value, in the same units as ``gsd``.
+    
     Returns
     -------
-    gsd (array) - filtered grain size distribution
+    numpy.ndarray
+        Values greater than or equal to the cutoff.
     """
 
     a = len(gsd)
@@ -1051,23 +1254,34 @@ def re_scale_dataset(data_path,
                      save_gsds=True,
                      tar_dir=''):
     """
-    Rescales a dataset of grain size distributions to a given resolution.
-    
+    Re-scale grain-size files found in a dataset.
+
     Parameters
     ----------
-    data_path (str, Path) - directory containing the grain size distributions
-    resolution (list (optional, default = None)) - list of resolutions
-    camera_parameters (list (optional, default = None)) - list of camera parameters
-    gsd_format (str (optional, default = 'csv')) - format of the grain size distributions
-    gsd_str (str (optional, default = 'grains')) - string to identify the grain size distributions
-    return_results (bool (optional, default = False)) - returns the rescaled grain size distributions
-    save_gsds (bool (optional, default = True)) - saves the rescaled grain size distributions
-    tar_dir (str, Path (optional, default = '')) - directory to save the rescaled grain size distributions
-
+    data_path : str or Path
+        Dataset directory.
+    resolution : float or list, optional
+        Shared or per-file resolution in millimeters per pixel.
+    camera_parameters : list or None
+        Per-file camera-parameter dictionaries.
+    gsd_format, gsd_str : str
+        Extension and filename filter used to find grain-size files.
+    return_results : bool
+        Return scaled DataFrames from ``scale_grains``.
+    save_gsds : bool
+        Write scaled CSV files.
+    tar_dir : str or Path
+        Optional output directory.
 
     Returns
     -------
-    rescaled_l (list) - grain size distributions to rescale
+    list
+        One result per processed file. Entries are empty lists when
+        ``return_results`` is False.
+
+    Notes
+    -----
+    Files whose paths already contain ``'_re_scaled'`` are skipped.
     """
 
     data_path = str(Path(data_path).as_posix())
@@ -1122,29 +1336,38 @@ def scale_grains(
         save_gsds=True,
         tar_dir=''):
     """
-    Rescales a grain size distribution to a given resolution.
+    Add re-scaled axis columns to a grain-property DataFrame.
     
     Parameters
     ----------
-    df (dataframe) - grain size results
-    resolution (float (optional, default = '')) - resolution in microns
-    file_id (str (optional, default = '')) - file_id of the grain size distribution
-    gsd_path (str, Path (optional, default = '')) - full path of the grain size distribution file
-    camera_parameters (list (optional, default = {
-                        'image_distance_m': None,
-                        'focal_length_mm': None,
-                        'sensorH_mm': None,
-                        'sensorW_mm': None,
-                        'pixelsW':None,
-                        'pixelsH':None})) - list of camera parameters
-    return_results (bool (optional, default = False)) - returns the rescaled grain size distributions
-    save_gsds (bool (optional, default = True)) - saves the rescaled grain size distributions
-    tar_dir (str, Path (optional, default = '')) - directory to save the rescaled grain size distributions
+    df : pandas.DataFrame
+        Grain properties; modified in place.
+    resolution : float
+        Millimeters per pixel. If false, camera parameters are used.
+    file_id : str
+        Output identifier; otherwise derived from ``gsd_path``.
+    gsd_path : str or Path
+        Source path used for the identifier and default output directory.
+    camera_parameters : dict
+        Camera distance, focal length, sensor dimensions, and pixel
+        dimensions used to calculate resolution.
+    return_results : bool
+        Return the DataFrame instead of an empty list.
+    save_gsds : bool
+        Write a scaled CSV.
+    tar_dir : str or Path
+        Optional output directory.
     
-
     Returns
     -------
-    df (dataframe) - rescaled grain size distribution
+    pandas.DataFrame or list
+        Modified DataFrame when requested; otherwise an empty list.
+    
+    Notes
+    -----
+    Provide a usable resolution or camera-parameter dictionary. When
+    saving without ``tar_dir``, the default parent directory is derived
+    from ``gsd_path`` only when ``file_id`` is empty.
     """
 
     if not file_id:
@@ -1210,20 +1433,24 @@ def scale_grains(
 def calculate_camera_res(focal_length_mm, height_m, sensorH_mm, sensorW_mm,
                          pixelsH, pixelsW):
     """
-    Calculates the resolution of a camera in mm per pixel.
+    Estimate average ground resolution from camera geometry.
     
     Parameters
     ----------
-    focal_length_mm (float) - focal length of the camera in mm
-    height_m (float) - height of the camera in m
-    sensorH_mm (float) - height of the camera sensor in mm
-    sensorW_mm (float) - width of the camera sensor in mm
-    pixelsH (int) - number of pixels in the height of the image
-    pixelsW (int) - number of pixels in the width of the image
+    focal_length_mm : float
+        Focal length in millimeters.
+    height_m : float
+        Camera distance in meters.
+    sensorH_mm, sensorW_mm : float
+        Sensor dimensions in millimeters.
+    pixelsH, pixelsW : int
+        Image height and width in pixels.
     
     Returns
     -------
-    average_res (float) - average resolution of the camera in mm per pixel
+    float
+        Mean horizontal and vertical resolution in millimeters per pixel,
+        rounded to four decimal places.
     """
 
     fovH_m = (sensorH_mm / focal_length_mm) * height_m
@@ -1237,17 +1464,21 @@ def calculate_camera_res(focal_length_mm, height_m, sensorH_mm, sensorW_mm,
 
 def dataset_object_size(gsds, tar_dir='', save_results=True):
     """
-    Compiles the object size of all grains in a dataset.
+    Summarize ellipse B-axis sizes for grain-size files.
     
     Parameters
     ----------
-    gsds (list) - list of grain size distributions
-    tar_dir (str, Path (optional, default = '')) - directory to save the results
-    save_results (bool (optional, default = True)) - save the results
+    gsds : list
+        Grain-size CSV paths.
+    tar_dir : str or Path
+        Directory for the optional summary CSV.
+    save_results : bool
+        Write ``dataset_object_size.csv``; defaults to True.
     
     Returns
     -------
-    res_df (pandas dataframe) - dataframe containing the object size of all grains in a dataset
+    pandas.DataFrame
+        File ID and minimum, maximum, median, and mean B-axis size in pixels.
     """
 
     id_l, min_l, max_l, med_l, mean_l = [], [], [], [], []
@@ -1283,8 +1514,20 @@ def map_grain_res_to_img(imgs,
     """
     Re-orders path lists to of prediction masks to a corresponding image path list.
     This function is needed to correctly match the structure split sets.
-    """
+    Parameters
+    ----------
+    imgs : list
+        Image paths defining the desired order.
+    pred_grains, pred_res_props, pred_ids : iterable
+        Corresponding grain results, properties, and identifiers.
+    m_string, p_string : str or None
+        Optional split markers for image stems and prediction IDs.
 
+    Returns
+    -------
+    tuple of lists
+        Matched grain results, properties, and IDs.
+    """
     for kk in range(len(imgs)):
         if m_string:
             file_id = Path(imgs[kk]).stem.split(m_string)[0]
@@ -1307,8 +1550,16 @@ def map_grain_res_to_img(imgs,
 def do_gsd(gsd):
     """
     Calculates the GSD for grains in one image.
-    """
+    Parameters
+    ----------
+    gsd : array-like
+        Grain-size values.
 
+    Returns
+    -------
+    list or numpy.ndarray
+        Percentile values, or 100 zeros when no input value is truthy.
+    """
     if not any(gsd):
         return np.zeros(100)
     else:
@@ -1323,13 +1574,15 @@ def gsd_for_set(gsds, column='ell: b-axis (mm)'):
     
     Parameters
     ----------
-    gsds (list) - list of grain size results
-    column (str (optional, default = 'ell: b-axis (mm)')) - column to calculate the GSD from
-    
+    gsds : list
+        CSV file paths.
+    column : str
+        Grain-size column; defaults to ``'ell: b-axis (mm)'``.
+
     Returns
     -------
-    gsd_l (list) - list of GSDs
-    id_l (list) - list of file_ids
+    tuple of lists
+        Percentile distributions and corresponding filename stems.
     """
 
     gsd_l, id_l = [], []
@@ -1346,12 +1599,46 @@ def gsd_for_set(gsds, column='ell: b-axis (mm)'):
 
 # Statistics
 def get_key_percs(gsd, perc=[16, 50, 84, 96]):
-
+    """
+    Select and round percentile values from a distribution.
+    
+    Parameters
+    ----------
+    gsd : sequence
+        Percentile distribution indexed by percentile number.
+    perc : list of int
+        Indices to select; defaults to 16, 50, 84, and 96.
+    
+    Returns
+    -------
+    numpy.ndarray
+        Selected values rounded to one decimal place.
+    """
     return np.round([gsd[perc[i]] for i in range(len(perc))], decimals=1)
 
 
 def gsd_test_statistics(gsd1, gsd2, method='ks2amp'):
-
+    """
+    Calculate a two-sample KS or paired Wilcoxon statistic.
+    
+    Parameters
+    ----------
+    gsd1, gsd2 : array-like
+        Distributions to compare.
+    method : str
+        Use ``'ks2samp'`` or ``'wilcoxon'``.
+    
+    Returns
+    -------
+    tuple or None
+        Statistic and p-value for a recognized method; otherwise None.
+    
+    Notes
+    -----
+    The default method string is ``'ks2amp'``, which is not recognized.
+    The current Wilcoxon branch returns ``(0, 0)`` if any paired
+    difference is zero.
+    """
     if method == 'ks2samp':
         a = stats.ks_2samp(gsd1, gsd2)
         return a.statistic, a.pvalue
@@ -1365,7 +1652,21 @@ def gsd_test_statistics(gsd1, gsd2, method='ks2amp'):
 
 
 def get_avg_perc_delta(gsd1, gsd2, metric='mean'):
-
+    """
+    Summarize elementwise percentile differences.
+    
+    Parameters
+    ----------
+    gsd1, gsd2 : array-like
+        Distributions to subtract as ``gsd1 - gsd2``.
+    metric : str
+        ``'mean'`` or ``'median'``; defaults to ``'mean'``.
+    
+    Returns
+    -------
+    float or None
+        Mean or median difference, or None for an unrecognized metric.
+    """
     if metric == 'mean':
         return np.mean(np.mean((np.array(gsd1) - np.array(gsd2))))
     elif metric == 'median':
@@ -1373,7 +1674,22 @@ def get_avg_perc_delta(gsd1, gsd2, metric='mean'):
 
 
 def get_avg_perc_std(gsd1, gsd2, metric='mean'):
-
+    """
+    Calculate the standard deviation of percentile differences.
+    
+    Parameters
+    ----------
+    gsd1, gsd2 : array-like
+        Distributions to subtract as ``gsd1 - gsd2``.
+    metric : str
+        ``'mean'`` or ``'median'``; defaults to ``'mean'``.
+    
+    Returns
+    -------
+    float or None
+        Standard deviation of all differences, or None for an
+        unrecognized metric.
+    """
     if metric == 'mean':
         return np.mean(np.std((np.array(gsd1) - np.array(gsd2))))
     elif metric == 'median':
@@ -1387,7 +1703,30 @@ def compare_gsds_to_gts(gsds,
                         mute=False,
                         return_std=False,
                         metric='mean'):
-
+    """
+    Compare paired grain-size distributions with ground-truth distributions.
+    
+    Parameters
+    ----------
+    gsds, lbls : list
+        Prediction and ground-truth distributions.
+    units : str
+        Unit label used in printed output.
+    CI : float
+        P-value threshold; defaults to 0.05.
+    mute : bool
+        Suppress summary output.
+    return_std : bool
+        Also return standard deviations of paired differences.
+    metric : str
+        Difference summary passed to ``get_avg_perc_delta``.
+    
+    Returns
+    -------
+    tuple or None
+        Difference summaries and KS p-values, optionally followed by
+        standard deviations. Returns None if list lengths differ.
+    """
     counter = 0
     dds, ps, stds = [], [], []
 
@@ -1425,7 +1764,22 @@ def compare_gsds_to_gts(gsds,
 
 
 def get_key_CIs(gsd_res, perc=[16, 50, 84, 96]):
-
+    """
+    Select confidence bounds for specified percentile indices.
+    
+    Parameters
+    ----------
+    gsd_res : sequence
+        Median, upper-bound, and lower-bound percentile sequences.
+    perc : list of int
+        Percentile indices; defaults to 16, 50, 84, and 96.
+    
+    Returns
+    -------
+    numpy.ndarray
+        Rounded ``[lower, upper]`` pairs. If the median sequence contains
+        no truthy values, returns a one-dimensional array of zeros.
+    """
     if not any(gsd_res[0]):
         ci_dists = np.zeros(len(perc))
     else:
@@ -1437,7 +1791,21 @@ def get_key_CIs(gsd_res, perc=[16, 50, 84, 96]):
 
 
 def count_ks_hits(df, CI=0.05):
-
+    """
+    Count KS p-values at or above a threshold.
+    
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Table containing a ``'ks_p'`` column.
+    CI : float
+        P-value threshold; defaults to 0.05.
+    
+    Returns
+    -------
+    tuple
+        Count and percentage of rows whose p-value is not below ``CI``.
+    """
     counter = 0
 
     for i in range(len(df)):
@@ -1450,10 +1818,36 @@ def count_ks_hits(df, CI=0.05):
 
 
 def avg_delta(df):
+    """
+    Calculate the mean of a summary table's ``delta_avg`` column.
+    
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Table containing ``'delta_avg'``.
+    
+    Returns
+    -------
+    float
+        Mean rounded to two decimal places.
+    """
     return np.round(np.mean(df['delta_avg']), decimals=2)
 
 
 def avg_std(df):
+    """
+    Calculate the mean of a summary table's ``delta_std`` column.
+    
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Table containing ``'delta_std'``.
+    
+    Returns
+    -------
+    float
+        Mean rounded to two decimal places.
+    """
     return np.round(np.mean(df['delta_std']), decimals=2)
 
 
@@ -1471,7 +1865,40 @@ def summary_statistics(files,
                        data_id='pred',
                        mute=True,
                        column_name='ell: b-axis (px)'):
+    """
+    Create a per-file grain-size and uncertainty summary.
 
+    Parameters
+    ----------
+    files : str or list
+        Grain-size CSV path or list of paths.
+    id_list : list
+        Identifier for each file.
+    res_list : list or None
+        Uncertainty results corresponding to file order.
+    res_dict : dict or None
+        Uncertainty results keyed by identifier; takes precedence over
+        ``res_list``.
+    key_perc : list of int
+        Percentile indices to summarize.
+    sep : str
+        Input field separator.
+    unit, axis, approximation, method : str
+        Metadata written to the summary.
+    save_summary : bool
+        Write a summary CSV.
+    data_id : str
+        Identifier included in the output filename.
+    mute : bool
+        Suppress the missing-results message.
+    column_name : str
+        Grain-size column to read.
+
+    Returns
+    -------
+    pandas.DataFrame or None
+        Summary table, or None if no uncertainty results are supplied.
+    """
     if type(files) == str:
         files = [files]
     summary_df = pd.DataFrame()
@@ -1547,6 +1974,38 @@ def filter_by_threshold_size(masks,
                              threshold=150,
                              remove='small',
                              metric='equivalent_diameter_area'):
+    """
+    Remove labeled grains above or below a property threshold.
+    
+    Parameters
+    ----------
+    masks : numpy.ndarray
+        Labeled mask image.
+    properties : list of str
+        Region properties, including ``metric`` and ``'label'``.
+    filters : dict or None
+        Optional grain filters applied before thresholding.
+    mute : bool
+        Suppress selected messages.
+    threshold : float
+        Property threshold; defaults to 150.
+    remove : str
+        ``'small'`` removes values below the threshold; ``'large'``
+        removes values above it.
+    metric : str
+        Property used for thresholding; defaults to
+        ``'equivalent_diameter_area'``.
+    
+    Returns
+    -------
+    tuple
+        Filtered mask and property DataFrame calculated before threshold
+        removal. Both are None for an empty input mask.
+    
+    Notes
+    -----
+    Optional preliminary filtering can modify the input mask in place.
+    """
 
     _, num = label(masks, return_num=True)
     mask_new = None

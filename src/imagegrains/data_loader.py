@@ -13,15 +13,24 @@ from cellpose.utils import download_url_to_file
 
 def download_files(tar_path=None, cp_version=__cp_version__):
     """
-    Downloads the demo data and notebooks from the imagegrains repository.
+    Download example notebooks, data, and model weights.
     
-    Parameters:
-    ------------
-    tar_path (str, Path (optional, default None)) - Path to the directory where the files should be downloaded. If None, the files will be downloaded to the home directory.
+    Parameters
+    ----------
+    tar_path : str or Path, optional
+        Destination directory. Defaults to ``~/imagegrains``.
+    cp_version : int, optional
+        Cellpose major version, used to select model weights.
     
-    Returns:
-    ------------
-    homepath (str) - Path to the directory where the files were downloaded.
+    Returns
+    -------
+    str
+        Destination path in POSIX form.
+    
+    Notes
+    -----
+    Notebook and demo-data download failures are silently skipped.
+    Existing Cellpose > 3 model weights are reused.
     """
 
     if not tar_path:
@@ -131,22 +140,27 @@ def find_data(image_path,
     """
     This function loads images and masks from a directory. The directory can contain a 'train' and 'test' subfolder.
 
-    Parameters:
-    ------------
-    image_path (str, Path) - Path to the directory containing the images and masks
-    mask_str (str(optional, default 'mask')) - A string used to filter the masks in `image_path`
-    im_str (str(optional, default '')) - A string used to filter the images in `image_path`
-    im_format (str(optional, default 'jpg')) - Image format of the images in `image_path`
-    mask_format (str(optional, default 'tif')) - Image format of the masks in `image_path`
+    Parameters
+    ----------
+    image_path : str or Path
+        Dataset directory.
+    mask_str, im_str : str, optional
+        Filename filters for masks and images.
+    im_format, mask_format : str, optional
+        Extensions without dots; default to ``'jpg'`` and ``'tif'``.
 
-    Returns:
-    ------------
-    train_images (list) - List of paths to the training images
-    train_masks (list) - List of paths to the training masks
-    test_images (list) - List of paths to the test images
-    test_masks (list) - List of paths to the test masks
+    Returns
+    -------
+    tuple of lists
+        Training images, training masks, test images, and test masks.
+        Without subdirectories, files in ``image_path`` are treated as
+        training data and the test lists are empty.
+
+    Notes
+    -----
+    When subdirectories exist, the function expects both train and test
+    subdirectories; otherwise it may fail with an unbound local variable.
     """
-
     try:
         dirs = next(os.walk(Path(image_path)))[1]
     except StopIteration:
@@ -187,17 +201,21 @@ def find_data(image_path,
 
 def find_imgs_masks(image_path, format='', filter_str=''):
     """
-    This function loads images and masks from a directory.
-
-    Parameters:
-    ------------
-    image_path (str, Path) - Path to the directory containing the images and masks
-    format (str) - Image format of the images in `image_path`
-    filter_str (str) - A string used to filter the images in `image_path`
-
-    Returns:
-    ------------
-    ret_list (list) - List of paths to the images
+    Find files matching an extension and filename filter.
+    
+    Parameters
+    ----------
+    image_path : str or Path
+        Directory to search.
+    format : str, optional
+        Extension without a dot.
+    filter_str : str, optional
+        Text included in the filename pattern.
+    
+    Returns
+    -------
+    list of str
+        Naturally sorted matching paths.
     """
 
     ret_list = natsorted(glob(f'{Path(image_path)}/*{filter_str}*.{format}'))
@@ -213,20 +231,20 @@ def dataset_loader(image_directories,
     """
     Loads images, labels, and predictions from a folder or list of folders.
 
-    Parameters:
-    ------------
-    image_directories (str, Path or list of str,Path) - image directory or list of image directories.
-    image_format (str (optional, default='jpg')) - The file format of the images.
-    label_format (str (optional, default='tif')) - The file format of the labels.
-    pred_format (str (optional, default='tif')) - The file format of the predictions.
-    label_str (str (optional, default='')) - A string to search for in label file name.
-    pred_str (str (optional, default='')) - A string to search for in prediction file name.
+    Parameters
+    ----------
+    image_directories : str or Path
+        Dataset directory to search.
+    image_format, label_format, pred_format : str, optional
+        Extensions without dots; default to ``'jpg'``, ``'tif'``, and
+        ``'tif'``, respectively.
+    label_str, pred_str : str, optional
+        Filename filters for labels and predictions.
 
     Returns
-    ------------
-    imgs (list) - list of images
-    lbls (list) - list of labels
-    preds (list) - list of predictions      
+    -------
+    tuple of lists
+        Image, label, and prediction paths.    
     """
 
     imgs, lbls, preds = [], [], []
@@ -302,22 +320,29 @@ def load_from_folders(image_directory,
     """
     Loads images, labels, and predictions from separate folders.
 
-    Parameters:
-    ------------
-    image_directory (str,Path) - image directory.
-    label_directory (str,Path (optional, default='')) - label directory.
-    pred_directory (str,Path (optional, default='')) - prediction directory.
-    image_format (str (optional, default='jpg')) - The file format of the images.
-    label_format (str (optional, default='tif')) - The file format of the labels.
-    pred_format (str (optional, default='tif')) - The file format of the predictions.
-    label_str (str (optional, default='')) - A string to search for in label file name.
-    pred_str (str (optional, default='')) - A string to search for in prediction file name.
+    Parameters
+    ----------
+    image_directory : str or Path
+        Directory containing images.
+    label_directory, pred_directory : str or Path, optional
+        Separate label and prediction directories. Empty values use the
+        image directory.
+    image_format, label_format, pred_format : str, optional
+        Extensions without dots; default to ``'jpg'``, ``'tif'``, and
+        ``'tif'``, respectively.
+    label_str, pred_str : str, optional
+        Filename filters for labels and predictions.
 
     Returns
-    ------------    
-    imgs (list) - list of images
-    lbls (list) - list of labels
-    preds (list) - list of predictions
+    -------
+    tuple of lists
+        Naturally sorted image, label, and prediction paths.
+
+    Notes
+    -----
+    If no prediction directory is supplied and no predictions match in
+    the image directory, its ``predictions`` subdirectory is searched.
+    The returned lists are not matched or paired.
     """
 
     if label_directory:
@@ -346,6 +371,23 @@ def load_from_folders(image_directory,
 
 
 def assert_work_dirs(data_dir, do_subfolders=False):
+    """
+    Choose working directories beneath a dataset directory.
+    
+    Parameters
+    ----------
+    data_dir : str or Path
+        Dataset directory.
+    do_subfolders : bool, optional
+        Include subdirectories beyond ``train`` and ``test``; defaults
+        to False.
+    
+    Returns
+    -------
+    list of Path
+        Selected working directories. The dataset directory is used as
+        a fallback and may appear alongside selected subdirectories.
+    """
     working_directories = []
 
     try:
@@ -371,16 +413,19 @@ def assert_work_dirs(data_dir, do_subfolders=False):
 
 def load_eval_res(name, file_path=''):
     """
-    Loads evaluation results from a pkl file.
-    
-    Parameters:
-    ------------
-    name (str) - name of the pkl file
-    file_path (str, Path (optional, default='')) - Path to the pkl file
-    
+    Load an evaluation result from a pickle file.
+
+    Parameters
+    ----------
+    name : str
+        Filename stem, without ``.pkl``.
+    file_path : str or Path, optional
+        Directory containing the file; defaults to the current directory.
+
     Returns
-    ------------
-    eval_results (dict) - Dictionary of evaluation results
+    -------
+    object
+    Deserialized pickle contents.
     """
 
     with open(f'{Path(file_path)}/{name}.pkl', 'rb') as f:
@@ -398,13 +443,26 @@ def load_grain_set(file_dir,
 
     Parameters
     ----------
-    file_dir (str, Path) - directory of the grain size distributions
-    gsd_format (str (optional, default = 'csv')) - format of the grain size distributions
-    gsd_str (str (optional, default = 'grains')) - string to filter the grain size distributions
+    file_dir : str or Path
+        Dataset or grain-file directory.
+    gsd_format : str, optional
+        Filename extension without a dot; defaults to ``'csv'``.
+    gsd_str : str, optional
+        Filename filter; defaults to ``'grains'``.
+    return_dataframe : bool, optional
+        Also read each matching file with ``pandas.read_csv``; defaults
+        to False.
 
     Returns
     -------
-    gsds (list) - list of grain size distributions   
+    list or tuple
+        Matching paths, or ``(paths, dataframes)`` when
+        ``return_dataframe`` is True.
+
+    Notes
+    -----
+    The search considers prediction directories under train and test,
+    as well as a predictions directory directly beneath ``file_dir``.
     """
 
     if type(file_dir) == list:
@@ -469,14 +527,18 @@ def read_grains(file_path, sep=',', column_name='ell: b-axis (px)'):
     Reads a grain size distribution file and returns the grain sizes.
 
     Parameters
-    ------------
-    file_path (str, Path) - Path to the grain size distribution file
-    sep (str (optional, default=',')) - Separator used in the file
-    column_name (str (optional, default='ell: b-axis (px)')) - Name of the column containing the grain sizes
+    ----------
+    file_path : str or Path
+        Input file.
+    sep : str, optional
+        Field separator; defaults to a comma.
+    column_name : str, optional
+        Column to read; defaults to ``'ell: b-axis (px)'``.
 
     Returns
-    ------------
-    grains (numpy array) - Array of grain sizes
+    -------
+    numpy.ndarray
+        Values from the selected column.
     """
 
     df = pd.read_csv(Path(file_path), sep=sep)
@@ -487,17 +549,21 @@ def read_grains(file_path, sep=',', column_name='ell: b-axis (px)'):
 
 def gsds_from_folder(file_path, gsd_format='csv', gsd_str='grains'):
     """
-    Find grain size files in a folder.
-    
+    Find grain-size files in a directory.
+
     Parameters
-    ------------
-    file_path (str, Path) - Path to the folder containing the grain size distributions
-    gsd_format (str (optional, default='csv')) - format of the grain size distributions
-    gsd_str (str (optional, default='grains')) - string to filter the grain size distributions
-    
+    ----------
+    file_path : str or Path
+        Directory to search.
+    gsd_format : str, optional
+        Extension without a dot; defaults to ``'csv'``.
+    gsd_str : str, optional
+        Filename filter; defaults to ``'grains'``.
+
     Returns
-    ------------
-    gsds (list) - list of grain size distributions files
+    -------
+    list of str
+        Naturally sorted matching paths.
     """
 
     gsds_raw = natsorted(glob(f'{Path(file_path)}/*{gsd_str}*.{gsd_format}'))
@@ -512,15 +578,24 @@ def read_set_unc(file_path, unc_str='_perc_uncert', file_format='txt'):
     Returns a filtered list of all uncertainty files and a list of all IDs.
 
     Parameters
-    ------------
-    file_path (str, Path) - Path to the folder containing the uncertainty files
-    unc_str (str (optional, default='_perc_uncert')) - A string used to filter the uncertainty files in `file_path`
-    file_format (str (optional, default='txt')) - The file format of the uncertainty files
-    
+    ----------
+    file_path : str or Path
+        Directory to search.
+    unc_str : str, optional
+        Filename filter; defaults to ``'_perc_uncert'``.
+    file_format : str, optional
+        Extension without a dot; defaults to ``'txt'``.
+
     Returns
-    ------------
-    mcs (list) - list of uncertainty files
-    ids (list) - list of IDs (file names) for the uncertainty files
+    -------
+    tuple of lists
+        Naturally sorted file paths and their corresponding stems.
+
+    Notes
+    -----
+    If present, one subdirectory is selected, with priority
+    ``predictions``, then ``train``, then ``test``. Otherwise the supplied
+    directory is searched.
     """
 
     try:
@@ -557,14 +632,25 @@ def read_unc(path, sep=',', file_format='txt'):
     Reads uncertainty file and returns a dataframe.
 
     Parameters
-    ------------
-    path (str, Path) - Path to the uncertainty file
-    sep (str (optional, default=',')) - Separator used in the file
-    file_format (str (optional, default='txt')) - The file format of the uncertainty file
+    ----------
+    path : str or Path
+        Input file.
+    sep : str, optional
+        Field separator; defaults to a comma.
+    file_format : str, optional
+        When ``'txt'``, transpose the loaded table; defaults to ``'txt'``.
 
     Returns
-    ------------
-    df (pandas DataFrame) - Dataframe containing the uncertainty data
+    -------
+    pandas.DataFrame
+        Table with columns ``data``, ``med``, ``uci``, and ``lci``,
+        rounded to two decimal places.
+
+    Notes
+    -----
+    The input file is expected to have no header and four columns corresponding
+    to ``data``, ``med``, ``uci``, and ``lci``. If ``file_format`` is ``'txt'``,
+    the table is transposed after reading.
     """
 
     df = pd.read_csv(Path(path), sep=sep, header=None)
@@ -583,7 +669,23 @@ def get_img_name_for_summary(file_path,
                              p_string='_full',
                              overwrite=True):
     """
-    Function needs documentation. Unclear role.
+    Match summary rows to image filenames.
+
+    Parameters
+    ----------
+    file_path : str or Path
+        Summary CSV containing an ``'Image/Masks'`` column.
+    imgs : iterable of str or Path
+        Image paths to match against summary stems. Required in practice.
+    p_string : str, optional
+        Marker used to split each summary stem; defaults to ``'_full'``.
+    overwrite : bool, optional
+        Write the updated DataFrame back to the CSV; defaults to True.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Summary with matching filenames written to ``'Image_Name'``.
     """
 
     df = pd.read_csv(Path(file_path))
