@@ -83,6 +83,94 @@ def test_default_model_weights_available():
     ).st_size > 0, f"Default model weights are empty: {model_path}"
 
 
+@pytest.mark.parametrize("cp_version", [3, 4])
+def test_download_files_reuses_existing_files(tmp_path, monkeypatch,
+                                              cp_version):
+
+    def retrieve(url, destination):
+        Path(destination).write_bytes(b"demo data")
+
+    def download_model(url, destination):
+        Path(destination).write_bytes(b"model")
+
+    retrieve_mock = Mock(side_effect=retrieve)
+    model_mock = Mock(side_effect=download_model)
+    request_mock = Mock(return_value=Mock(content=b"model"))
+    monkeypatch.setattr(data_loader.urllib.request, "urlretrieve",
+                        retrieve_mock)
+    monkeypatch.setattr(data_loader, "download_url_to_file", model_mock)
+    monkeypatch.setattr(data_loader.requests, "get", request_mock)
+
+    assert data_loader.download_files(tmp_path,
+                                      cp_version) == tmp_path.as_posix()
+    assert retrieve_mock.call_count == 26
+    assert model_mock.call_count == (1 if cp_version > 3 else 0)
+    assert request_mock.call_count == (4 if cp_version <= 3 else 0)
+
+    cached = tmp_path / "notebooks" / "1_image_segmentation.ipynb"
+    cached.write_bytes(b"local edits")
+    retrieve_mock.reset_mock()
+    model_mock.reset_mock()
+    request_mock.reset_mock()
+    data_loader.download_files(tmp_path, cp_version)
+    retrieve_mock.assert_not_called()
+    model_mock.assert_not_called()
+    request_mock.assert_not_called()
+    assert cached.read_bytes() == b"local edits"
+
+    missing = [
+        tmp_path / "notebooks" / "2_grain_sizes.ipynb",
+        tmp_path / "demo_data" / "FH" / "test" / "4_P1060348_3.jpg",
+        tmp_path / "demo_data" / "FH" / "train" / "1_P1060330_1.jpg",
+        tmp_path / "demo_data" / "K1" / "K1_C2_385.jpg",
+    ]
+    model = tmp_path / "models" / ("IG2_full_set_cp_SAM" if cp_version > 3 else
+                                   "IG2_full_set.200525")
+    for path in [*missing, model]:
+        path.unlink()
+    data_loader.download_files(tmp_path, cp_version)
+    assert retrieve_mock.call_count == len(missing)
+    assert all(
+        any(call.args[0].endswith(path.relative_to(tmp_path).as_posix())
+            for call in retrieve_mock.call_args_list) for path in missing)
+    if cp_version > 3:
+        assert model_mock.call_count == 1
+        assert Path(model_mock.call_args.args[1]) == model
+        request_mock.assert_not_called()
+    else:
+        assert request_mock.call_count == 1
+        assert request_mock.call_args.args[0].endswith("/" + model.name)
+        model_mock.assert_not_called()
+    assert model.read_bytes() == b"model"
+
+
+def test_download_files_retries_incomplete_demo_download(
+        tmp_path, monkeypatch):
+    failed_name = "1_image_segmentation.ipynb"
+    fail = True
+
+    def retrieve(url, destination):
+        Path(destination).write_bytes(b"partial")
+        if fail and url.endswith(failed_name):
+            raise OSError("connection interrupted")
+        Path(destination).write_bytes(b"complete")
+
+    def download_model(url, destination):
+        Path(destination).write_bytes(b"model")
+
+    monkeypatch.setattr(data_loader.urllib.request, "urlretrieve", retrieve)
+    monkeypatch.setattr(data_loader, "download_url_to_file", download_model)
+    with pytest.warns(RuntimeWarning, match="connection interrupted"):
+        data_loader.download_files(tmp_path, cp_version=4)
+    target = tmp_path / "notebooks" / failed_name
+    assert not target.exists()
+    assert len(list(target.parent.iterdir())) == 4
+
+    fail = False
+    data_loader.download_files(tmp_path, cp_version=4)
+    assert target.read_bytes() == b"complete"
+
+
 def test_full_workflow_in_memory(monkeypatch):
     """Run the notebook's analysis using the bundled mask as a prediction."""
     data_dir = Path(

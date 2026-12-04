@@ -1,4 +1,4 @@
-import os, pickle
+import os, pickle, hashlib, tempfile, warnings
 import pandas as pd
 import urllib.request
 import requests
@@ -9,6 +9,47 @@ from natsort import natsorted
 from tqdm import tqdm
 from imagegrains import __cp_version__
 from cellpose.utils import download_url_to_file
+
+
+def _download_demo_file(url, destination):
+    with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as f:
+        temporary_path = Path(f.name)
+    try:
+        urllib.request.urlretrieve(url, temporary_path)
+        temporary_path.replace(destination)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
+def download_ct_stack(tar_path=None, md5='eac206185638f5b00d130706c4456b9f'):
+    """
+    Download the CT demo tif stack from Zenodo.
+
+    Parameters
+    ----------
+    tar_path : str or Path, optional
+        Destination directory. Defaults to ``~/imagegrains``.
+    md5 : str, optional
+        Expected MD5 checksum of the file.
+
+    Returns
+    -------
+    str
+        Path to the stack in POSIX form.
+    """
+    homepath = Path(tar_path) if tar_path else Path.home().joinpath('imagegrains')
+    stack_path = homepath / 'demo_data' / 'CTD175' / 'CTD_175_original_stack.tif'
+    stack_path.parent.mkdir(parents=True, exist_ok=True)
+    url = 'https://zenodo.org/records/24835089/files/CTD_175_original_stack.tif?download=1'
+    if not stack_path.exists():
+        download_url_to_file(url, stack_path.as_posix(), progress=True)
+    with open(stack_path, 'rb') as f:
+        digest = hashlib.md5()
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            digest.update(chunk)
+    if digest.hexdigest() != md5:
+        raise ValueError(f'Checksum mismatch: {stack_path}. Remove the file and retry.')
+    return stack_path.as_posix()
 
 
 def download_files(tar_path=None, cp_version=__cp_version__):
@@ -29,8 +70,8 @@ def download_files(tar_path=None, cp_version=__cp_version__):
     
     Notes
     -----
-    Notebook and demo-data download failures are silently skipped.
-    Existing Cellpose > 3 model weights are reused.
+    Notebook and demo-data download failures are reported as warnings.
+    Existing notebooks, demo data, and model weights are reused.
     """
 
     if not tar_path:
@@ -58,37 +99,45 @@ def download_files(tar_path=None, cp_version=__cp_version__):
 
     os.makedirs(Path(homepath).as_posix(), exist_ok=True)
     url = "https://raw.githubusercontent.com/dmair1989/imagegrains/main/"
-    print(f'>> Downloading demo data to {Path(homepath).as_posix()} ...')
+    print(f'>> Checking demo data in {Path(homepath).as_posix()} ...')
     os.makedirs(homepath.joinpath('notebooks'), exist_ok=True)
     for nb in nb_list:
-        try:
-            urllib.request.urlretrieve(f'{url}/notebooks/{nb}',
-                                       homepath.joinpath('notebooks', nb))
-        except:
+        if homepath.joinpath('notebooks', nb).is_file():
             continue
+        try:
+            _download_demo_file(f'{url}/notebooks/{nb}',
+                                homepath.joinpath('notebooks', nb))
+        except Exception as exc:
+            warnings.warn(f'Could not download {nb}: {exc}', RuntimeWarning)
     os.makedirs(homepath.joinpath('demo_data', 'FH', 'test'), exist_ok=True)
     for file in fh_test_list:
+        if homepath.joinpath('demo_data', 'FH', 'test', file).is_file():
+            continue
         try:
-            urllib.request.urlretrieve(
+            _download_demo_file(
                 f'{url}/demo_data/FH/test/{file}',
                 homepath.joinpath('demo_data', 'FH', 'test', file))
-        except:
-            continue
+        except Exception as exc:
+            warnings.warn(f'Could not download {file}: {exc}', RuntimeWarning)
     os.makedirs(homepath.joinpath('demo_data', 'FH', 'train'), exist_ok=True)
     for file in fh_train_list:
+        if homepath.joinpath('demo_data', 'FH', 'train', file).is_file():
+            continue
         try:
-            urllib.request.urlretrieve(
+            _download_demo_file(
                 f'{url}/demo_data/FH/train/{file}',
                 homepath.joinpath('demo_data', 'FH', 'train', file))
-        except:
-            continue
+        except Exception as exc:
+            warnings.warn(f'Could not download {file}: {exc}', RuntimeWarning)
     os.makedirs(homepath.joinpath('demo_data', 'K1'), exist_ok=True)
     for file in dem_dat_list:
-        try:
-            urllib.request.urlretrieve(f'{url}/demo_data/{file}',
-                                       homepath.joinpath('demo_data', file))
-        except:
+        if homepath.joinpath('demo_data', file).is_file():
             continue
+        try:
+            _download_demo_file(f'{url}/demo_data/{file}',
+                                homepath.joinpath('demo_data', file))
+        except Exception as exc:
+            warnings.warn(f'Could not download {file}: {exc}', RuntimeWarning)
     os.makedirs(homepath.joinpath('models'), exist_ok=True)
     ## depreceated: load models from github; keep '/models' on github for older versions
     #for model in model_list:
@@ -124,11 +173,20 @@ def download_files(tar_path=None, cp_version=__cp_version__):
                 f'>> Downloading model weights to: {Path(homepath).as_posix()}/models',
                 unit='file(s)'):
             source_path = f'{url}{moid}'
+            downloadpath = homepath.joinpath('models', moid)
+            if downloadpath.is_file():
+                continue
             content_in_bytes = requests.get(str(source_path)).content
             assert type(content_in_bytes) is bytes
-            downloadpath = homepath.joinpath('models', moid)
-            with open(str(Path(downloadpath.as_posix())), 'wb') as f_out:
-                f_out.write(content_in_bytes)
+            temporary_path = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=downloadpath.parent, delete=False) as f_out:
+                    temporary_path = Path(f_out.name)
+                    f_out.write(content_in_bytes)
+                temporary_path.replace(downloadpath)
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
     return Path(homepath).as_posix()
 
 
