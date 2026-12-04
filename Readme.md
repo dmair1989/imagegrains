@@ -50,7 +50,7 @@ The easiest way to install the software is by using the conda package manager. I
 To install the software, open an anaconda prompt / command prompt, then create a new environment with:
 
 ```text
-conda create --name imagegrains -c conda-forge python=3.10  
+conda create --name imagegrains -c conda-forge python=3.12  
 ```
 
 and activate it with:
@@ -68,6 +68,27 @@ pip install imagegrains
 ```text
 pip install imagegrains==1.2.1
 ```
+
+### Installation in a venv with uv  
+
+Alternatively, use [uv](https://docs.astral.sh/uv/). First create and enter a folder:
+```text
+mkdir imagegrains_env && cd imagegrains_env
+```
+Create the venv (`--seed` installs pip):
+```text
+uv venv --seed --python 3.12 .venv
+```
+Activate it (macOS/Linux; on Windows `.venv\Scripts\activate`):
+```text
+source .venv/bin/activate
+```
+Install the package:
+```text
+pip install imagegrains
+```
+Re-activate in each new terminal; leave with `deactivate`.
+
 
 ### GPU support  
 
@@ -119,6 +140,8 @@ For instructions, please refer to the [docs](https://guiwitz.github.io/napari-im
 ```text
 conda activate imagegrains
 ```
+
+:bulb: If you installed ImageGrains in a [uv venv](#installation-in-a-venv-with-uv) instead, activate that environment (e.g., `source .venv/bin/activate`) and continue with the commands below.
 
 Then download the pretrained models and demo data by executing:
 
@@ -181,5 +204,5 @@ jupyter lab
 - If you run into problems with  OpenMP and libiomp5, you can try to create the environment using the ```nomkl``` package (more details [here](https://stackoverflow.com/questions/53014306/error-15-initializing-libiomp5-dylib-but-found-libiomp5-dylib-already-initial)) before installing imagegrains with:
 
 ```text
-conda create --name imagegrains -c conda-forge python=3.10 imagecodecs nomkl 
+conda create --name imagegrains -c conda-forge python=3.12 imagecodecs nomkl 
 ```
