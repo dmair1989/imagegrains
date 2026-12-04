@@ -21,9 +21,9 @@ def _download_demo_file(url, destination):
         temporary_path.unlink(missing_ok=True)
 
 
-def download_ct_stack(tar_path=None, md5='eac206185638f5b00d130706c4456b9f'):
+def download_ct_stack(tar_path=None, md5='0e2935cf6f88d1aa8c1142ad7a55cb42'):
     """
-    Download the CT demo tif stack from Zenodo.
+    Download the 3D CT demo TIFF stack from Zenodo.
 
     Parameters
     ----------
@@ -38,9 +38,9 @@ def download_ct_stack(tar_path=None, md5='eac206185638f5b00d130706c4456b9f'):
         Path to the stack in POSIX form.
     """
     homepath = Path(tar_path) if tar_path else Path.home().joinpath('imagegrains')
-    stack_path = homepath / 'demo_data' / 'CTD175' / 'CTD_175_original_stack.tif'
+    stack_path = homepath / 'demo_data' / 'CTD003' / 'CTD_003_200_600.tif'
     stack_path.parent.mkdir(parents=True, exist_ok=True)
-    url = 'https://zenodo.org/records/24835089/files/CTD_175_original_stack.tif?download=1'
+    url = 'https://zenodo.org/records/24848088/files/CTD_003_200_600.tif?download=1'
     if not stack_path.exists():
         download_url_to_file(url, stack_path.as_posix(), progress=True)
     with open(stack_path, 'rb') as f:

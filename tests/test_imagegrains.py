@@ -1,3 +1,4 @@
+import hashlib
 import importlib
 import os
 from pathlib import Path
@@ -169,6 +170,32 @@ def test_download_files_retries_incomplete_demo_download(
     fail = False
     data_loader.download_files(tmp_path, cp_version=4)
     assert target.read_bytes() == b"complete"
+
+
+def test_download_ct_stack_uses_zenodo_24848088(tmp_path, monkeypatch):
+    content = b"demo CT stack"
+    checksum = hashlib.md5(content).hexdigest()
+
+    def download(url, destination, progress=True):
+        assert url == (
+            "https://zenodo.org/records/24848088/files/"
+            "CTD_003_200_600.tif?download=1")
+        Path(destination).write_bytes(content)
+
+    download_mock = Mock(side_effect=download)
+    monkeypatch.setattr(data_loader, "download_url_to_file", download_mock)
+
+    stack_path = Path(data_loader.download_ct_stack(tmp_path, md5=checksum))
+    assert stack_path == (
+        tmp_path / "demo_data" / "CTD003" / "CTD_003_200_600.tif")
+    assert stack_path.read_bytes() == content
+
+    data_loader.download_ct_stack(tmp_path, md5=checksum)
+    download_mock.assert_called_once()
+
+    stack_path.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        data_loader.download_ct_stack(tmp_path, md5=checksum)
 
 
 def test_full_workflow_in_memory(monkeypatch):
