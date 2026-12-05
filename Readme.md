@@ -170,6 +170,8 @@ The main concept of ImageGrains is to first segment grains in images, then to me
 
 For details on how to segment own images with pre-trained models, see the corresponding jupyter notebook ```notebooks/1_image_segmentation.ipynb```. To use it locally, open the console and activate the environment (```conda activate imagegrains```) and start your jupyter instance (e.g., via```jupyter lab```). Then, open the notebook and follow the instructions. You can use pre-trained models or train a custom model (see below).
 
+> **Note:** In high-resolution images with a wide grain size range, very large grains can be missed in a single segmentation pass. As a mitigation, segment the image a second time after downscaling it (e.g., by a factor of 2) and combine both predictions. See [notebooks/combine_two_scales.ipynb](https://github.com/dmair1989/imagegrains/blob/main/notebooks/combine_two_scales.ipynb).
+
 ### Grain size and shape measurements
 
 For details on how to measure grain sizes, see the jupyter notebook ```notebooks/2_grain_sizes.ipynb```. It will load the segmented grain masks and calculate the grain size and shape for each grain on an image-by-image basis. Several options for outline fitting are available. The grain size is then scaled with the image resolution and stored in an output file. It is also possible to export individual grain outlines for further analysis.
